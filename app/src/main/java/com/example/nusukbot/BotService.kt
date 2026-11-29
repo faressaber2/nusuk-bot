@@ -149,6 +149,7 @@ class BotService : AccessibilityService() {
                 stop("خطأ داخلي: ${e.javaClass.simpleName} ${e.message}")
             }
             try { bubbleTick() } catch (_: Exception) {}
+            try { Notifier.update(this@BotService) } catch (_: Exception) {}
             h.postDelayed(this, period())
         }
     }
@@ -168,6 +169,7 @@ class BotService : AccessibilityService() {
         try { bank = Bank.load(this) } catch (_: Exception) {}
         h.removeCallbacks(tick)
         h.post(tick)
+        try { Notifier.ensureChannel(this); Notifier.update(this, true) } catch (_: Exception) {}
         try { evalPackage(rootInActiveWindow?.packageName?.toString() ?: "") } catch (_: Exception) {}
     }
 
@@ -194,6 +196,7 @@ class BotService : AccessibilityService() {
 
     override fun onDestroy() {
         removeBubble()
+        try { removePill(); Notifier.cancel(this) } catch (_: Exception) {}
         h.removeCallbacks(tick)
         super.onDestroy()
     }
@@ -462,6 +465,8 @@ class BotService : AccessibilityService() {
                     "✋ وقفت عند: ${q.text}\n   السبب: ${d.why}\n   الخيارات: " +
                         opts.joinToString(" | ") { it.text }
                 )
+                store.unsure = store.unsure + 1
+                store.lastNote = "؟ وقفت: مش متأكد"
                 store.unsureQ = q.text
                 store.unsureOpts = opts.joinToString("\u0001") { it.text }
                 stop("مش متأكد من الإجابة — ${d.why}", items)
@@ -486,6 +491,9 @@ class BotService : AccessibilityService() {
         if (p != null && p.confirmed) {
             if (all.contains(sCorrect)) {
                 store.count = store.count + 1
+                store.lastNote = "✓ " + p.ans.take(22)
+                showPill("✓ صحيحة · ${store.count}/${store.limit}", PILL_OK)
+                try { Notifier.update(this, true) } catch (_: Exception) {}
                 store.wrongStreak = 0
                 store.append("${store.count}) ${p.q}\n   الإجابة: ${p.ans} ✓")
                 // An answer found online and confirmed correct is remembered for next time.
@@ -506,6 +514,9 @@ class BotService : AccessibilityService() {
                 stable = 0
                 store.wrongStreak = store.wrongStreak + 1
                 store.wrong = store.wrong + 1
+                store.lastNote = "✗ نتيجة مخالفة"
+                showPill("✗ النتيجة مش صحيحة", PILL_BAD)
+                try { Notifier.update(this, true) } catch (_: Exception) {}
                 // Keep going after a wrong guess, but stop if it keeps happening.
                 if (!store.guess || store.wrongStreak >= 3) {
                     stop("النتيجة مش \"إجابتك صحيحة\" — وقفت", items)
@@ -881,6 +892,7 @@ class BotService : AccessibilityService() {
         store.endedAt = System.currentTimeMillis()
         store.status = (if (done) "اكتمل: " else "توقف: ") + reason
         store.finishSession()
+        store.lastNote = reason.take(40)
         if (items != null) store.dump = dump(items)
         try {
             Diagnostics.e("STOP", "reason=$reason count=${store.count} limit=${store.limit}")
@@ -888,6 +900,7 @@ class BotService : AccessibilityService() {
         } catch (_: Exception) {}
         resetTransient()
         Toast.makeText(this, store.status, Toast.LENGTH_LONG).show()
+        try { removePill(); showPill(store.status, if (done) PILL_OK else PILL_WARN); Notifier.update(this, true) } catch (_: Exception) {}
         try {
             val i = Intent(this, MainActivity::class.java)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
@@ -973,11 +986,11 @@ class BotService : AccessibilityService() {
     private fun addBubble() {
         try {
             val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-            val size = dp(58)
+            val size = dp(66)
             val v = TextView(this)
             v.gravity = Gravity.CENTER
             v.setTextColor(Color.WHITE)
-            v.textSize = 12f
+            v.textSize = 11f
             v.setTypeface(v.typeface, Typeface.BOLD)
             v.includeFontPadding = false
             val bg = GradientDrawable()
@@ -1062,12 +1075,19 @@ class BotService : AccessibilityService() {
         val v = bubble ?: return
         val running = store.running
         val done = !running && store.status.startsWith("اكتمل")
-        val text = (if (running) "■" else "▶") + "\n" + store.count + "/" + store.limit
+        val searching = running && store.status.contains("بيدوّر")
+        val text = when {
+            running -> "■\n" + store.count + "/" + store.limit + "\n✗" + store.wrong + " ؟" + store.unsure
+            done -> "✓\n" + store.count + "/" + store.limit
+            else -> "▶\n" + store.count + "/" + store.limit
+        }
         if (v.text.toString() != text) v.text = text
         (v.background as? GradientDrawable)?.setColor(
             when {
+                searching -> 0xFF1F6FEB.toInt()
                 running -> 0xFFD64545.toInt()
                 done -> 0xFF1E9E6A.toInt()
+                !running -> 0xFFB07A0B.toInt()
                 else -> 0xFF0B6E4F.toInt()
             }
         )
@@ -1107,6 +1127,55 @@ class BotService : AccessibilityService() {
         val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         lp.flags = if (on) lp.flags or f else lp.flags and f.inv()
         try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(v, lp) } catch (_: Exception) {}
+    }
+
+
+    // ------------------------------------------------------------------ status pill
+
+    private val PILL_OK = 0xFF1E9E6A.toInt()
+    private val PILL_BAD = 0xFFD64545.toInt()
+    private val PILL_WARN = 0xFFB07A0B.toInt()
+
+    private var pill: TextView? = null
+
+    private fun showPill(text: String, tone: Int) {
+        if (!store.bubble || store.appVisible) return
+        try {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            removePill()
+            val v = TextView(this)
+            v.text = text
+            v.setTextColor(Color.WHITE)
+            v.textSize = 12.5f
+            v.maxLines = 2
+            v.maxWidth = dp(280)
+            v.setPadding(dp(14), dp(8), dp(14), dp(8))
+            val bg = GradientDrawable()
+            bg.cornerRadius = dp(18).toFloat()
+            bg.setColor(tone)
+            v.background = bg
+            v.elevation = dp(4).toFloat()
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                PixelFormat.TRANSLUCENT
+            )
+            lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            lp.y = dp(96)
+            wm.addView(v, lp)
+            pill = v
+            h.postDelayed({ removePill() }, 2500)
+        } catch (_: Exception) {
+            pill = null
+        }
+    }
+
+    private fun removePill() {
+        val v = pill ?: return
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) } catch (_: Exception) {}
+        pill = null
     }
 
     // ------------------------------------------------------------------ node helpers

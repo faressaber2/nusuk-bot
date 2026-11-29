@@ -175,11 +175,25 @@ class Store(ctx: Context) {
     val totalWrong: Int get() = sessions().sumOf { it.wrong }
     val totalKeys: Int get() = sessions().sumOf { it.keys }
 
+    var unsure: Int
+        get() = p.getInt("unsure", 0)
+        set(v) { p.edit().putInt("unsure", v).apply() }
+
+    var lastNote: String
+        get() = p.getString("lastNote", "") ?: ""
+        set(v) { p.edit().putString("lastNote", v.take(60)).apply() }
+
+    var notify: Boolean
+        get() = p.getBoolean("notify", true)
+        set(v) { p.edit().putBoolean("notify", v).apply() }
+
     fun begin() {
         count = 0
         wrongStreak = 0
         wrong = 0
         keysUsed = 0
+        unsure = 0
+        lastNote = ""
         log = ""
         dump = ""
         unsureQ = ""
