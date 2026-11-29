@@ -3,7 +3,8 @@ package com.example.nusukbot
 /** Arabic/English text normalization and fuzzy matching helpers. */
 object Matcher {
     private val phrases = listOf(
-        "صلي الله عليه وسلم", "رضي الله عنها", "رضي الله عنه", "رضي الله عنهم", "عليه السلام"
+        "صلي الله عليه وسلم", "صلي الله عليه واله وسلم", "رضي الله عنهما", "رضي الله عنها", "رضي الله عنهم", "رضي الله عنه",
+        "عليهم السلام", "عليها السلام", "عليه السلام", "رحمه الله", "رحمها الله", "رضوان الله عليهم", "عز وجل", "سبحانه وتعالي"
     )
     private val prefixes = listOf("وبال", "ولل", "وال", "بال", "كال", "فال", "لل", "ال", "و", "ب", "ل", "ف")
     private val spaces = Regex("\\s+")
@@ -16,7 +17,8 @@ object Matcher {
                 c in 'ً'..'ٟ' || c == 'ٰ' || c == 'ـ' -> {}
                 c in '﴾'..'﷿' -> {}
                 c == 'أ' || c == 'إ' || c == 'آ' || c == 'ٱ' -> sb.append('ا')
-                c == 'ى' || c == 'ئ' -> sb.append('ي')
+                c == 'ى' || c == 'ئ' || c == 'ی' -> sb.append('ي')
+                c == 'ک' -> sb.append('ك')
                 c == 'ة' -> sb.append('ه')
                 c == 'ؤ' -> sb.append('و')
                 c == 'ء' -> {}
@@ -142,7 +144,9 @@ object Matcher {
         listOf("لقب", "لقبه", "يلقب", "سمي", "يسمي", "تسميه", "لقبت"),
         listOf("بني", "بناء", "شيد", "اسس"),
         listOf("غار", "كهف"),
-        listOf("هاجر", "هجره", "هجرته", "هاجروا")
+        listOf("هاجر", "هجره", "هجرته", "هاجروا"),
+        listOf("تزوج", "تزوجها", "زواج", "زواجه", "تزوجت", "اتجوز", "جواز"),
+        listOf("زوجه", "زوجته", "زوجات", "مرات")
     )
     private val syn: Map<String, String> = synGroups.flatMap { g -> g.drop(1).map { it to g[0] } }.toMap()
 
@@ -159,10 +163,40 @@ object Matcher {
         return out
     }
 
+    /** Same word, or a one-letter spelling slip in a long word (typos, OCR, dialect spelling). */
+    private fun near(x: String, y: String): Boolean {
+        if (x == y) return true
+        if (x.length < 6 || y.length < 6 || x[0] != y[0]) return false
+        val dl = x.length - y.length
+        if (dl > 1 || dl < -1) return false
+        if (dl == 0) {
+            var diff = 0
+            for (i in x.indices) if (x[i] != y[i] && ++diff > 1) return false
+            return true
+        }
+        val s = if (x.length < y.length) x else y
+        val l = if (x.length < y.length) y else x
+        var i = 0
+        while (i < s.length && s[i] == l[i]) i++
+        return s.substring(i) == l.substring(i + 1)
+    }
+
     fun common(a: Set<String>, b: Set<String>): Int {
         var c = 0
-        for (x in a) if (x in b) c++
+        for (x in a) {
+            if (x in b) { c++; continue }
+            if (x.length >= 6) for (y in b) if (near(x, y)) { c++; break }
+        }
         return c
+    }
+
+    /** Negated question ("which of these is NOT ..."): same words, opposite answer. Input is normalized. */
+    fun isNegated(norm: String): Boolean {
+        if (norm.contains("استثنا")) return true
+        val toks = norm.split(' ')
+        if (toks.any { it in setOf("ليس", "ليست", "ليسوا", "عدا", "ماعدا") }) return true
+        for (i in 0 until toks.size - 1) if (toks[i] == "ما" && toks[i + 1] == "عدا") return true
+        return false
     }
 
     /** F-measure of word overlap between two token sets (0..1). */
@@ -187,3 +221,4 @@ object Matcher {
         return out
     }
 }
+
