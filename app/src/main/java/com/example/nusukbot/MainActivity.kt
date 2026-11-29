@@ -193,6 +193,7 @@ class MainActivity : Activity() {
         body.setPadding(dp(16), dp(16), dp(16), dp(24))
         body.addView(buildSetupCard())
         body.addView(buildCodesCard())
+        body.addView(buildSettingsLink())
         body.addView(buildTeachCard())
         body.addView(buildControlCard())
         body.addView(buildAdvancedCard())
@@ -204,6 +205,14 @@ class MainActivity : Activity() {
         sv.isFillViewport = true
         sv.addView(page)
         setContentView(sv)
+    }
+
+    private fun buildSettingsLink(): View {
+        val c = card()
+        c.addView(button("⚙️  الإعدادات", 0xFFFFFFFF.toInt(), PRIMARY, LINE) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        })
+        return c
     }
 
     private fun buildCodesCard(): View {
