@@ -505,6 +505,7 @@ class BotService : AccessibilityService() {
                 lastKey = ""
                 stable = 0
                 store.wrongStreak = store.wrongStreak + 1
+                store.wrong = store.wrong + 1
                 // Keep going after a wrong guess, but stop if it keeps happening.
                 if (!store.guess || store.wrongStreak >= 3) {
                     stop("النتيجة مش \"إجابتك صحيحة\" — وقفت", items)
@@ -691,6 +692,8 @@ class BotService : AccessibilityService() {
                 gained++
                 val c = curCode
                 store.append("🔑 مفتاح جديد من $c (عندك ${k ?: "?"})")
+                store.keysUsed = store.keysUsed + 1
+                if (k != null) store.keyBalance = k
                 if (c != null) {
                     val ctx = applicationContext
                     Thread { try { CodeApi.countUse(ctx, c) } catch (_: Exception) {} }.start()
@@ -723,6 +726,7 @@ class BotService : AccessibilityService() {
                     fails = 0
                     val c = curCode
                     store.append("🔑 مفتاح جديد من $c (بدون شاشة نجاح، العدد $kNow)")
+                    store.keysUsed = store.keysUsed + 1
                     if (c != null) {
                         val ctx = applicationContext
                         Thread { try { CodeApi.countUse(ctx, c) } catch (_: Exception) {} }.start()
@@ -876,6 +880,7 @@ class BotService : AccessibilityService() {
         store.running = false
         store.endedAt = System.currentTimeMillis()
         store.status = (if (done) "اكتمل: " else "توقف: ") + reason
+        store.finishSession()
         if (items != null) store.dump = dump(items)
         try {
             Diagnostics.e("STOP", "reason=$reason count=${store.count} limit=${store.limit}")

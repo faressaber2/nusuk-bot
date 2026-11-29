@@ -102,9 +102,84 @@ class Store(ctx: Context) {
         set(v) { p.edit().putBoolean("appVisible", v).apply() }
 
     /** Fresh run: clears progress and report, keeps the limit. */
+    /** Wrong answers in the current run (reset by begin()). */
+    var wrong: Int
+        get() = p.getInt("wrong", 0)
+        set(v) { p.edit().putInt("wrong", v).apply() }
+
+    /** Keys collected during the current run (reset by begin()). */
+    var keysUsed: Int
+        get() = p.getInt("keysUsed", 0)
+        set(v) { p.edit().putInt("keysUsed", v).apply() }
+
+    /** Last key balance read off the Nusuk keys screen. -1 = never read. */
+    var keyBalance: Int
+        get() = p.getInt("keyBalance", -1)
+        set(v) { p.edit().putInt("keyBalance", v).apply() }
+
+    /** One finished run. */
+    class Session(
+        val startedAt: Long, val endedAt: Long,
+        val solved: Int, val wrong: Int, val keys: Int,
+        val limit: Int, val speed: Int, val reason: String
+    ) {
+        val total: Int get() = solved + wrong
+        val accuracy: Int get() = if (total == 0) 0 else solved * 100 / total
+    }
+
+    /** Saves the run that just ended into history (newest last, keeps 200). Safe if called twice. */
+    fun finishSession() {
+        if (startedAt <= 0L) return
+        val end = if (endedAt > 0L) endedAt else System.currentTimeMillis()
+        val o = org.json.JSONObject()
+        o.put("s", startedAt)
+        o.put("e", end)
+        o.put("ok", count)
+        o.put("no", wrong)
+        o.put("k", keysUsed)
+        o.put("l", limit)
+        o.put("sp", speed)
+        o.put("r", status)
+        val arr = try {
+            org.json.JSONArray(p.getString("sessions", "[]") ?: "[]")
+        } catch (_: Exception) {
+            org.json.JSONArray()
+        }
+        arr.put(o)
+        val keep = org.json.JSONArray()
+        for (i in (arr.length() - 200).coerceAtLeast(0) until arr.length()) keep.put(arr.get(i))
+        p.edit().putString("sessions", keep.toString()).apply()
+        startedAt = 0L   // so a second stop() cannot log the same run twice
+    }
+
+    fun sessions(): List<Session> {
+        val out = ArrayList<Session>()
+        try {
+            val arr = org.json.JSONArray(p.getString("sessions", "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(
+                    Session(
+                        o.optLong("s", 0L), o.optLong("e", 0L),
+                        o.optInt("ok", 0), o.optInt("no", 0), o.optInt("k", 0),
+                        o.optInt("l", 0), o.optInt("sp", 1), o.optString("r", "")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    val totalSolved: Int get() = sessions().sumOf { it.solved }
+    val totalWrong: Int get() = sessions().sumOf { it.wrong }
+    val totalKeys: Int get() = sessions().sumOf { it.keys }
+
     fun begin() {
         count = 0
         wrongStreak = 0
+        wrong = 0
+        keysUsed = 0
         log = ""
         dump = ""
         unsureQ = ""

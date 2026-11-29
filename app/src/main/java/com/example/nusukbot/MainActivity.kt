@@ -588,6 +588,12 @@ class MainActivity : Activity() {
         shareBtn.setOnClickListener { share() }
         head.addView(shareBtn)
         c.addView(head)
+        val statsBtn = tv("📊  الإحصائيات والسجل", 13f, PRIMARY, true)
+        statsBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
+        statsBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
+        statsBtn.isClickable = true
+        statsBtn.setOnClickListener { startActivity(Intent(this, StatsActivity::class.java)) }
+        c.addView(statsBtn)
 
         emptyView = tv("لسه ما فيش أسئلة. اضغط \"ابدأ الحل\".", 13f, MUTED)
         emptyView.setPadding(0, dp(12), 0, 0)
