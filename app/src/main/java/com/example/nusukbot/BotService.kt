@@ -94,6 +94,7 @@ class BotService : AccessibilityService() {
     private val sAddMore = Matcher.norm("أضف رمزًا جديدًا")
     private val outOfKeys = listOf("نفدت", "لا تملك", "ليس لديك").map { Matcher.norm(it) }
     private var refill = false
+    private var visitedKeys = false
     private var refillStart = 0L
     private var refillTries = 0
     private var codeQueue = ArrayList<String>()
@@ -200,7 +201,8 @@ class BotService : AccessibilityService() {
 
         if (store.autoKeys && !refill && items.none { it.norm == sCheck } && all.contains(sDoors)) {
             val k = keyCount(items)
-            if (k != null && k < 1) startRefill("المفاتيح خلصت")
+            if (!visitedKeys) startRefill("فحص المفاتيح بعد بدء التحدي")
+            else if (k != null && k < 1) startRefill("المفاتيح خلصت")
         }
         if (refill && items.none { it.norm == sCheck }) {
             if (stepRefill(items, all, now)) return
@@ -456,6 +458,7 @@ class BotService : AccessibilityService() {
 
     private fun startRefill(why: String) {
         refill = true
+        visitedKeys = true
         refillTries++
         refillStart = SystemClock.uptimeMillis()
         codeQueue = ArrayList()
@@ -647,6 +650,7 @@ class BotService : AccessibilityService() {
         nextAt = 0L
         refill = false
         refillTries = 0
+        visitedKeys = false
     }
 
     private fun dump(items: List<Item>): String =
