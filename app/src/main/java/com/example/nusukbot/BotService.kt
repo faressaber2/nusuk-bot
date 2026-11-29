@@ -144,16 +144,47 @@ class BotService : AccessibilityService() {
     private var gained = 0
     private var curRoot: AccessibilityNodeInfo? = null
 
+    private var wdSig = ""
+    private var wdAt = 0L
+    private var wdLevel = 0
+
+    /** Watchdog: a running session that shows no sign of progress for 2 minutes is reset, then stopped. */
+    private fun watchdog() {
+        if (!store.running) { wdAt = 0L; wdLevel = 0; return }
+        val now = SystemClock.uptimeMillis()
+        val sig = "${store.count}|${store.log.hashCode()}|${store.wrong}|${store.keysUsed}"
+        if (sig != wdSig || wdAt == 0L) { wdSig = sig; wdAt = now; wdLevel = 0; return }
+        if (now - wdAt > 120_000L) {
+            if (wdLevel == 0) {
+                wdLevel = 1
+                wdAt = now
+                try { Diagnostics.w("WATCHDOG", "no progress for 120s, resetting transient state") } catch (_: Exception) {}
+                resetTransient()
+                refill = false
+                nextAt = now + 500
+                store.append("⏱ مفيش تقدم من دقيقتين — بعمل إعادة ضبط للحالة")
+            } else {
+                stop("مفيش تقدم لمدة 4 دقايق، وقفت عشان ما يعلقش")
+            }
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             try {
-                step()
-            } catch (e: Exception) {
-                stop("خطأ داخلي: ${e.javaClass.simpleName} ${e.message}")
+                try {
+                    step()
+                } catch (e: Exception) {
+                    stop("خطأ داخلي: ${e.javaClass.simpleName} ${e.message}")
+                }
+                try { watchdog() } catch (_: Exception) {}
+                try { bubbleTick() } catch (_: Exception) {}
+                try { Notifier.update(this@BotService) } catch (_: Exception) {}
+            } catch (t: Throwable) {
+                try { stop("خطأ غير متوقع: ${t.javaClass.simpleName}") } catch (_: Throwable) {}
+            } finally {
+                h.postDelayed(this, period())
             }
-            try { bubbleTick() } catch (_: Exception) {}
-            try { Notifier.update(this@BotService) } catch (_: Exception) {}
-            h.postDelayed(this, period())
         }
     }
 
