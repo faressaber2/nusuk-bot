@@ -28,6 +28,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".CodesActivity"
+            android:exported="false" />
+
         <service
             android:name=".BotService"
             android:exported="false"
