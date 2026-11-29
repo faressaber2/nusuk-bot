@@ -181,6 +181,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        Loc.load(this)
+        try { checkForUpdate() } catch (_: Exception) {}
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 33)
         }
@@ -221,17 +223,17 @@ class MainActivity : Activity() {
     private fun buildCodesCard(): View {
         val c = card()
         c.background = bg(0xFFE8F5EE.toInt(), 24, 0xFFBFE3D0.toInt())
-        c.addView(tv("🔑  تبادل الأكواد", 17f, PRIMARY_DARK, true))
-        val d = tv("انشر كود الدعوة بتاعك وخد كود من حد تاني، وانتوا الاتنين تاخدوا المفتاح.", 13f, MUTED)
+        c.addView(tv(Loc.s("🔑  تبادل الأكواد"), 17f, PRIMARY_DARK, true))
+        val d = tv(Loc.s("انشر كود الدعوة بتاعك وخد كود من حد تاني، وانتوا الاتنين تاخدوا المفتاح."), 13f, MUTED)
         d.setPadding(0, dp(6), 0, dp(4))
         c.addView(d)
         val auto = Switch(this)
-        auto.text = "جمع المفاتيح تلقائيا لما تخلص"
+        auto.text = Loc.s("جمع المفاتيح تلقائيا لما تخلص")
         auto.isChecked = store.autoKeys
         auto.setPadding(0, dp(6), 0, dp(6))
         auto.setOnCheckedChangeListener { _, on -> store.autoKeys = on }
         c.addView(auto)
-        c.addView(button("افتح قائمة الأكواد", PRIMARY, 0xFFFFFFFF.toInt()) {
+        c.addView(button(Loc.s("افتح قائمة الأكواد"), PRIMARY, 0xFFFFFFFF.toInt()) {
             startActivity(Intent(this, CodesActivity::class.java))
         })
         return c
@@ -248,8 +250,8 @@ class MainActivity : Activity() {
 
         val row = hbox()
         val titles = vbox()
-        titles.addView(tv("بوت تحدي نسك", 26f, 0xFFFFFFFF.toInt(), true))
-        titles.addView(tv("باب السيرة النبوية — حل سريع وآمن", 13f, 0xCCFFFFFF.toInt()))
+        titles.addView(tv(Loc.s("بوت تحدي نسك"), 26f, 0xFFFFFFFF.toInt(), true))
+        titles.addView(tv(Loc.s("باب السيرة النبوية — حل سريع وآمن"), 13f, 0xCCFFFFFF.toInt()))
         row.addView(titles, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         pill = hbox()
@@ -269,7 +271,7 @@ class MainActivity : Activity() {
     private fun buildSetupCard(): View {
         setupCard = card()
         setupCard.background = bg(0xFFFFF7E0.toInt(), 18, 0xFFF1D98A.toInt())
-        setupCard.addView(tv("خطوة واحدة قبل البدء", 16f, INK, true))
+        setupCard.addView(tv(Loc.s("خطوة واحدة قبل البدء"), 16f, INK, true))
         val d = tv(
             "فعّل خدمة إمكانية الوصول ليتمكن البوت من قراءة شاشة نسك. على أندرويد 13+ لو الزر رمادي: " +
                 "إعدادات ← التطبيقات ← بوت تحدي نسك ← ⋮ ← السماح بالإعدادات المقيّدة.",
@@ -277,7 +279,7 @@ class MainActivity : Activity() {
         )
         d.setPadding(0, dp(6), 0, dp(12))
         setupCard.addView(d)
-        setupCard.addView(button("تفعيل خدمة إمكانية الوصول", PRIMARY, 0xFFFFFFFF.toInt()) {
+        setupCard.addView(button(Loc.s("تفعيل خدمة إمكانية الوصول"), PRIMARY, 0xFFFFFFFF.toInt()) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
         return setupCard
@@ -304,11 +306,11 @@ class MainActivity : Activity() {
             return
         }
         teachCard.visibility = View.VISIBLE
-        teachCard.addView(tv("علّمني الإجابة الصحيحة", 16f, INK, true))
+        teachCard.addView(tv(Loc.s("علّمني الإجابة الصحيحة"), 16f, INK, true))
         val qv = tv(q, 14f, INK)
         qv.setPadding(0, dp(6), 0, dp(4))
         teachCard.addView(qv)
-        val hint = tv("اضغط الإجابة الصحيحة وهحفظها وأكمل فورًا.", 12f, MUTED)
+        val hint = tv(Loc.s("اضغط الإجابة الصحيحة وهحفظها وأكمل فورًا."), 12f, MUTED)
         hint.setPadding(0, 0, 0, dp(6))
         teachCard.addView(hint)
         for (o in opts.split('\u0001')) {
@@ -320,7 +322,7 @@ class MainActivity : Activity() {
             b.layoutParams = p
             teachCard.addView(b)
         }
-        val skip = tv("تخطي", 13f, MUTED, true)
+        val skip = tv(Loc.s("تخطي"), 13f, MUTED, true)
         skip.gravity = Gravity.CENTER
         skip.textAlignment = View.TEXT_ALIGNMENT_CENTER
         skip.setPadding(0, dp(12), 0, 0)
@@ -339,7 +341,7 @@ class MainActivity : Activity() {
         store.unsureOpts = ""
         if (!serviceEnabled()) return
         // Resume: keep the current progress, go back to Nusuk, the bot picks up at the question.
-        store.status = "شغال..."
+        store.status = Loc.s("شغال...")
         store.endedAt = 0L
         store.running = true
         val pkg = store.pkg
@@ -356,7 +358,7 @@ class MainActivity : Activity() {
         // status line
         val st = hbox()
         statusDot = dot(GREY, 12)
-        statusText = tv("جاهز", 16f, INK, true)
+        statusText = tv(Loc.s("جاهز"), 16f, INK, true)
         st.addView(statusDot)
         st.addView(statusText, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         c.addView(st)
@@ -378,9 +380,9 @@ class MainActivity : Activity() {
 
         // stats
         val stats = hbox()
-        val (t1, v1) = statTile("تم حلها")
-        val (t2, v2) = statTile("الزمن")
-        val (t3, v3) = statTile("متوسط السؤال")
+        val (t1, v1) = statTile(Loc.s("تم حلها"))
+        val (t2, v2) = statTile(Loc.s("الزمن"))
+        val (t3, v3) = statTile(Loc.s("متوسط السؤال"))
         statSolved = v1; statTime = v2; statAvg = v3
         val m = dp(4)
         for (t in listOf(t1, t2, t3)) {
@@ -391,7 +393,7 @@ class MainActivity : Activity() {
         c.addView(stats)
 
         // limit
-        val l1 = tv("عدد الأسئلة", 13.5f, MUTED, true)
+        val l1 = tv(Loc.s("عدد الأسئلة"), 13.5f, MUTED, true)
         l1.setPadding(0, dp(16), 0, dp(6))
         c.addView(l1)
         val limRow = hbox()
@@ -428,7 +430,7 @@ class MainActivity : Activity() {
         c.addView(limRow)
 
         // speed
-        val l2 = tv("السرعة", 13.5f, MUTED, true)
+        val l2 = tv(Loc.s("السرعة"), 13.5f, MUTED, true)
         l2.setPadding(0, dp(16), 0, dp(6))
         c.addView(l2)
         val seg = hbox()
@@ -456,8 +458,8 @@ class MainActivity : Activity() {
         bp2.setMargins(0, dp(16), 0, 0)
         bubRow.layoutParams = bp2
         val bubTexts = vbox()
-        bubTexts.addView(tv("الدائرة العائمة داخل نسك", 14f, INK, true))
-        bubTexts.addView(tv("تظهر فوق كل التطبيقات (ماعدا هذا التطبيق). اضغطها للبدء أو الإيقاف، واسحبها لتغيّر مكانها.", 12f, MUTED))
+        bubTexts.addView(tv(Loc.s("الدائرة العائمة داخل نسك"), 14f, INK, true))
+        bubTexts.addView(tv(Loc.s("تظهر فوق كل التطبيقات (ماعدا هذا التطبيق). اضغطها للبدء أو الإيقاف، واسحبها لتغيّر مكانها."), 12f, MUTED))
         bubRow.addView(bubTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw = Switch(this)
         sw.isChecked = store.bubble
@@ -469,7 +471,7 @@ class MainActivity : Activity() {
         val op = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         op.setMargins(0, dp(10), 0, 0)
         onlyRow.layoutParams = op
-        onlyRow.addView(tv("إظهارها داخل نسك فقط", 13.5f, INK), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        onlyRow.addView(tv(Loc.s("إظهارها داخل نسك فقط"), 13.5f, INK), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw2 = Switch(this)
         sw2.isChecked = store.bubbleOnlyNusuk
         sw2.setOnCheckedChangeListener { _, on -> store.bubbleOnlyNusuk = on }
@@ -482,8 +484,8 @@ class MainActivity : Activity() {
         gp.setMargins(0, dp(10), 0, 0)
         gRow.layoutParams = gp
         val gTexts = vbox()
-        gTexts.addView(tv("تخمين ذكي بدل التوقف", 14f, INK, true))
-        gTexts.addView(tv("لو سؤالين متشابهين أو خيارين متقاربين يختار الأرجح ويكمل.", 12f, MUTED))
+        gTexts.addView(tv(Loc.s("تخمين ذكي بدل التوقف"), 14f, INK, true))
+        gTexts.addView(tv(Loc.s("لو سؤالين متشابهين أو خيارين متقاربين يختار الأرجح ويكمل."), 12f, MUTED))
         gRow.addView(gTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw3 = Switch(this)
         sw3.isChecked = store.guess
@@ -497,8 +499,8 @@ class MainActivity : Activity() {
         wp.setMargins(0, dp(10), 0, 0)
         wRow.layoutParams = wp
         val wTexts = vbox()
-        wTexts.addView(tv("البحث في النت", 14f, INK, true))
-        wTexts.addView(tv("لو السؤال مش في المكتبة يدوّر عليه في ويكيبيديا ويحفظ الإجابة لو طلعت صح.", 12f, MUTED))
+        wTexts.addView(tv(Loc.s("البحث في النت"), 14f, INK, true))
+        wTexts.addView(tv(Loc.s("لو السؤال مش في المكتبة يدوّر عليه في ويكيبيديا ويحفظ الإجابة لو طلعت صح."), 12f, MUTED))
         wRow.addView(wTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val sw4 = Switch(this)
         sw4.isChecked = store.web
@@ -507,7 +509,7 @@ class MainActivity : Activity() {
         c.addView(wRow)
 
         // main action
-        actionBtn = button("ابدأ الحل", PRIMARY, 0xFFFFFFFF.toInt()) { onAction() }
+        actionBtn = button(Loc.s("ابدأ الحل"), PRIMARY, 0xFFFFFFFF.toInt()) { onAction() }
         actionBtn.textSize = 17f
         actionBtn.setPadding(dp(16), dp(16), dp(16), dp(16))
         val ap = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -515,7 +517,7 @@ class MainActivity : Activity() {
         actionBtn.layoutParams = ap
         c.addView(actionBtn)
 
-        val note = tv("يقف فورًا لو مش متأكد من الإجابة، أو ظهر دفع/باسورد/صلاحية، أو عند الحد اللي حددته.", 11.5f, MUTED)
+        val note = tv(Loc.s("يقف فورًا لو مش متأكد من الإجابة، أو ظهر دفع/باسورد/صلاحية، أو عند الحد اللي حددته."), 11.5f, MUTED)
         note.setPadding(0, dp(10), 0, 0)
         c.addView(note)
         return c
@@ -523,12 +525,12 @@ class MainActivity : Activity() {
 
     private fun buildAdvancedCard(): View {
         val c = card()
-        val head = tv("إعدادات متقدمة ▾", 14f, MUTED, true)
+        val head = tv(Loc.s("إعدادات متقدمة ▾"), 14f, MUTED, true)
         head.isClickable = true
         c.addView(head)
         val box = vbox()
         box.visibility = View.GONE
-        val cap = tv("اسم حزمة نسك (اتركه فاضي ليتحدد تلقائيًا)", 12.5f, MUTED)
+        val cap = tv(Loc.s("اسم حزمة نسك (اتركه فاضي ليتحدد تلقائيًا)"), 12.5f, MUTED)
         cap.setPadding(0, dp(10), 0, dp(6))
         box.addView(cap)
         pkgInput = EditText(this)
@@ -538,7 +540,7 @@ class MainActivity : Activity() {
         pkgInput.setPadding(dp(12), dp(10), dp(12), dp(10))
         box.addView(pkgInput)
 
-        val kc = tv("مفتاح Google Gemini للبحث (اختياري — يتحفظ على موبايلك بس)", 12.5f, MUTED)
+        val kc = tv(Loc.s("مفتاح Google Gemini للبحث (اختياري — يتحفظ على موبايلك بس)"), 12.5f, MUTED)
         kc.setPadding(0, dp(14), 0, dp(6))
         box.addView(kc)
         keyInput = EditText(this)
@@ -554,7 +556,7 @@ class MainActivity : Activity() {
         })
         box.addView(keyInput)
 
-        val mc = tv("موديل Gemini", 12.5f, MUTED)
+        val mc = tv(Loc.s("موديل Gemini"), 12.5f, MUTED)
         mc.setPadding(0, dp(10), 0, dp(6))
         box.addView(mc)
         modelInput = EditText(this)
@@ -575,7 +577,7 @@ class MainActivity : Activity() {
         head.setOnClickListener {
             val open = box.visibility == View.VISIBLE
             box.visibility = if (open) View.GONE else View.VISIBLE
-            head.text = if (open) "إعدادات متقدمة ▾" else "إعدادات متقدمة ▴"
+            head.text = if (open) Loc.s("إعدادات متقدمة ▾") else "إعدادات متقدمة ▴"
         }
         return c
     }
@@ -583,8 +585,8 @@ class MainActivity : Activity() {
     private fun buildReportCard(): View {
         val c = card()
         val head = hbox()
-        head.addView(tv("التقرير", 16f, INK, true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val shareBtn = tv("مشاركة", 13f, PRIMARY, true)
+        head.addView(tv(Loc.s("التقرير"), 16f, INK, true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val shareBtn = tv(Loc.s("مشاركة"), 13f, PRIMARY, true)
         shareBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
         shareBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
         shareBtn.isClickable = true
@@ -597,8 +599,14 @@ class MainActivity : Activity() {
         statsBtn.isClickable = true
         statsBtn.setOnClickListener { startActivity(Intent(this, StatsActivity::class.java)) }
         c.addView(statsBtn)
+        val appShareBtn = tv("📲  شارك التطبيق", 13f, PRIMARY, true)
+        appShareBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
+        appShareBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
+        appShareBtn.isClickable = true
+        appShareBtn.setOnClickListener { shareApp() }
+        c.addView(appShareBtn)
 
-        emptyView = tv("لسه ما فيش أسئلة. اضغط \"ابدأ الحل\".", 13f, MUTED)
+        emptyView = tv(Loc.s("لسه ما فيش أسئلة. اضغط \"ابدأ الحل\"."), 13f, MUTED)
         emptyView.setPadding(0, dp(12), 0, 0)
         c.addView(emptyView)
         logList = vbox()
@@ -645,7 +653,7 @@ class MainActivity : Activity() {
         if (store.running) {
             store.running = false
             store.endedAt = System.currentTimeMillis()
-            store.status = "توقف: أوقفته بإيدك"
+            store.status = Loc.s("توقف: أوقفته بإيدك")
             render()
         } else {
             start()
@@ -654,13 +662,13 @@ class MainActivity : Activity() {
 
     private fun start() {
         if (!serviceEnabled()) {
-            Toast.makeText(this, "فعّل خدمة إمكانية الوصول أولًا", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, Loc.s("فعّل خدمة إمكانية الوصول أولًا"), Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             return
         }
         val n = limitInput.text.toString().toIntOrNull()
         if (n == null || n < 1) {
-            Toast.makeText(this, "اكتب عدد الأسئلة (1 أو أكتر)", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, Loc.s("اكتب عدد الأسئلة (1 أو أكتر)"), Toast.LENGTH_LONG).show()
             return
         }
         var pkg = pkgInput.text.toString().trim()
@@ -672,7 +680,7 @@ class MainActivity : Activity() {
             val li = packageManager.getLaunchIntentForPackage(pkg)
             if (li != null) startActivity(li)
         } else {
-            Toast.makeText(this, "ما لقيتش نسك — افتحه بإيدك وهيبدأ تلقائيًا", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, Loc.s("ما لقيتش نسك — افتحه بإيدك وهيبدأ تلقائيًا"), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -740,10 +748,10 @@ class MainActivity : Activity() {
         statAvg.text = if (count > 0 && elapsed > 0) String.format("%.1f ث", elapsed / 1000.0 / count) else "—"
 
         if (running) {
-            actionBtn.text = "إيقاف"
+            actionBtn.text = Loc.s("إيقاف")
             actionBtn.background = ripple(bg(RED, 14))
         } else {
-            actionBtn.text = "ابدأ الحل"
+            actionBtn.text = Loc.s("ابدأ الحل")
             actionBtn.background = ripple(bg(PRIMARY, 14))
         }
         applySpeed()
@@ -799,5 +807,28 @@ class MainActivity : Activity() {
         }
         row.addView(col, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         return row
+    }
+
+    private fun checkForUpdate() {
+        Thread {
+            val info = UpdateChecker.fetchLatest()
+            runOnUiThread {
+                if (info != null && !isFinishing && UpdateChecker.isNewer(this, info)) {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("فيه تحديث جديد")
+                        .setMessage("نسخة أحدث من التطبيق جاهزة. بعد التحميل افتح الإشعار عشان تثبتها.")
+                        .setPositiveButton("تحميل") { _, _ -> UpdateChecker.download(this, info) }
+                        .setNegativeButton("لاحقًا", null)
+                        .show()
+                }
+            }
+        }.start()
+    }
+
+    private fun shareApp() {
+        val i = Intent(Intent.ACTION_SEND)
+        i.type = "text/plain"
+        i.putExtra(Intent.EXTRA_TEXT, "جرّب تطبيق تحدي السيرة لأندرويد. ده تطبيق مستقل ومش تابع لنسك.\nhttps://github.com/faressaber2/nusuk-bot/releases/tag/latest")
+        startActivity(Intent.createChooser(i, "شارك التطبيق"))
     }
 }

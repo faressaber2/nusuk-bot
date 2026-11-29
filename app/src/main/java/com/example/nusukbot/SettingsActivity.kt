@@ -342,6 +342,7 @@ class SettingsActivity : Activity() {
         c.addView(sectionTitle("سلوك البوت"))
         c.addView(sectionHint("إيه اللي يحصل لو السؤال مش واضح أو مش موجود."))
 
+        c.addView(switchRow("English UI", "يطبّق على الشاشة الرئيسية وشاشة الأكواد بعد ما تفتح التطبيق تاني. العربي هو الافتراضي.", Loc.en) { Loc.set(this, it) })
         c.addView(switchRow("إشعار الحالة أثناء التشغيل", "بيبيّن العدد وآخر خطوة وسبب التوقف، وفيه زر إيقاف واستئناف.", store.notify) { store.notify = it; Notifier.update(this, true) })
         c.addView(switchRow("تخمين ذكي بدل التوقف", "لو خيارين متقاربين يختار الأرجح ويكمل. 3 غلط ورا بعض = يوقف.", store.guess) { store.guess = it })
         c.addView(switchRow("البحث في النت", "لو السؤال مش في المكتبة يدوّر في ويكيبيديا قبل ما يقف.", store.web) { store.web = it })

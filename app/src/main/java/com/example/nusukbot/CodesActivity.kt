@@ -118,6 +118,7 @@ class CodesActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Loc.load(this)
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("codes", Context.MODE_PRIVATE)
         window.statusBarColor = PRIMARY_DARK
@@ -132,42 +133,42 @@ class CodesActivity : Activity() {
         header.background = hg
         header.setPadding(dp(22), dp(34), dp(22), dp(28))
         header.elevation = dp(4).toFloat()
-        val back = tv("→  رجوع", 13f, 0xCCFFFFFF.toInt(), true)
+        val back = tv(Loc.s("→  رجوع"), 13f, 0xCCFFFFFF.toInt(), true)
         back.setPadding(0, 0, 0, dp(10))
         back.isClickable = true
         back.setOnClickListener { finish() }
         header.addView(back)
-        header.addView(tv("🔑  تبادل الأكواد", 26f, 0xFFFFFFFF.toInt(), true))
-        header.addView(tv("انشر كودك وخد كود من حد تاني", 13f, 0xCCFFFFFF.toInt()))
+        header.addView(tv(Loc.s("🔑  تبادل الأكواد"), 26f, 0xFFFFFFFF.toInt(), true))
+        header.addView(tv(Loc.s("انشر كودك وخد كود من حد تاني"), 13f, 0xCCFFFFFF.toInt()))
         page.addView(header)
 
         val body = vbox()
         body.setPadding(dp(16), dp(16), dp(16), dp(24))
 
         val mine = card()
-        mine.addView(tv("📤  كودك", 17f, INK, true))
-        mine.addView(tv("اكتب كود الدعوة بتاعك (NG- وبعده 8 حروف أو أرقام) عشان غيرك يستخدمه.", 13f, MUTED))
+        mine.addView(tv(Loc.s("📤  كودك"), 17f, INK, true))
+        mine.addView(tv(Loc.s("اكتب كود الدعوة بتاعك (NG- وبعده 8 حروف أو أرقام) عشان غيرك يستخدمه."), 13f, MUTED))
         myCodeView = tv("", 14f, PRIMARY, true)
         mine.addView(myCodeView)
         codeInput = input("NG-XXXXXXXX")
         mine.addView(codeInput)
-        nameInput = input("اسم يظهر جنب الكود (اختياري)")
+        nameInput = input(Loc.s("اسم يظهر جنب الكود (اختياري)"))
         mine.addView(nameInput)
-        mine.addView(button("انشر كودي", PRIMARY, 0xFFFFFFFF.toInt()) { submit() })
+        mine.addView(button(Loc.s("انشر كودي"), PRIMARY, 0xFFFFFFFF.toInt()) { submit() })
         body.addView(mine)
 
         val take = card()
-        take.addView(tv("📥  خد كود", 17f, INK, true))
-        take.addView(tv("اضغط وخد كود جاهز، هيتنسخ. ادخله في نسك وانت وصاحبه الاتنين تاخدوا المفتاح.", 13f, MUTED))
-        take.addView(button("خد كود جديد", PRIMARY, 0xFFFFFFFF.toInt()) { takeNext() })
-        take.addView(button("تحديث القائمة", 0xFFFFFFFF.toInt(), PRIMARY) { reload() })
+        take.addView(tv(Loc.s("📥  خد كود"), 17f, INK, true))
+        take.addView(tv(Loc.s("اضغط وخد كود جاهز، هيتنسخ. ادخله في نسك وانت وصاحبه الاتنين تاخدوا المفتاح."), 13f, MUTED))
+        take.addView(button(Loc.s("خد كود جديد"), PRIMARY, 0xFFFFFFFF.toInt()) { takeNext() })
+        take.addView(button(Loc.s("تحديث القائمة"), 0xFFFFFFFF.toInt(), PRIMARY) { reload() })
         status = tv("", 13f, MUTED)
         status.setPadding(0, dp(10), 0, 0)
         take.addView(status)
         body.addView(take)
 
         val all = card()
-        all.addView(tv("📋  كل الأكواد", 17f, INK, true))
+        all.addView(tv(Loc.s("📋  كل الأكواد"), 17f, INK, true))
         listBox = vbox()
         all.addView(listBox)
         body.addView(all)
@@ -216,15 +217,15 @@ class CodesActivity : Activity() {
         var code = codeInput.text.toString().trim().replace(" ", "")
         if (code.length > 3 && code.substring(0, 3).equals("NG-", true)) code = "NG-" + code.substring(3)
         if (!CODE_RE.matches(code)) {
-            status.text = "الكود لازم يكون NG- وبعده 8 حروف أو أرقام"
+            status.text = Loc.s("الكود لازم يكون NG- وبعده 8 حروف أو أرقام")
             return
         }
         if (!prefs.getString("mycode", "").isNullOrEmpty()) {
-            status.text = "انت نشرت كود قبل كده. كل جهاز له كود واحد."
+            status.text = Loc.s("انت نشرت كود قبل كده. كل جهاز له كود واحد.")
             return
         }
         val name = nameInput.text.toString().trim().take(30)
-        status.text = "بنشر..."
+        status.text = Loc.s("بنشر...")
         val finalCode = code
         bg2 {
             val err = NusukKeySite.publish(this, finalCode, name)
@@ -254,7 +255,7 @@ class CodesActivity : Activity() {
         val mineCode = prefs.getString("mycode", "") ?: ""
         val pick = items.firstOrNull { it.code != mineCode && it.code !in taken }
         if (pick == null) {
-            status.text = "مفيش كود جديد دلوقتي. حدّث القائمة بعد شوية."
+            status.text = Loc.s("مفيش كود جديد دلوقتي. حدّث القائمة بعد شوية.")
             return
         }
         use(pick)
@@ -264,7 +265,7 @@ class CodesActivity : Activity() {
         listBox.removeAllViews()
         val taken = (prefs.getString("taken", "") ?: "").split(",").toSet()
         val mineCode = prefs.getString("mycode", "") ?: ""
-        if (items.isEmpty()) listBox.addView(tv("لسه مفيش أكواد. انشر كودك الأول.", 13f, MUTED))
+        if (items.isEmpty()) listBox.addView(tv(Loc.s("لسه مفيش أكواد. انشر كودك الأول."), 13f, MUTED))
         for (it in items) {
             val row = LinearLayout(this)
             row.orientation = LinearLayout.HORIZONTAL
@@ -278,8 +279,8 @@ class CodesActivity : Activity() {
             val left = vbox()
             left.addView(tv(it.code, 15f, INK, true))
             val tag = when {
-                it.code == mineCode -> "كودك"
-                it.code in taken -> "استخدمته"
+                it.code == mineCode -> Loc.s("كودك")
+                it.code in taken -> Loc.s("استخدمته")
                 it.name.isNotEmpty() -> it.name
                 else -> ""
             }
@@ -290,7 +291,7 @@ class CodesActivity : Activity() {
             chip.setPadding(dp(10), dp(4), dp(10), dp(4))
             row.addView(chip)
             if (it.code != mineCode) {
-                val b = tv("انسخ", 13f, 0xFFFFFFFF.toInt(), true)
+                val b = tv(Loc.s("انسخ"), 13f, 0xFFFFFFFF.toInt(), true)
                 b.background = bg(PRIMARY, 12)
                 b.setPadding(dp(14), dp(6), dp(14), dp(6))
                 val bp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
