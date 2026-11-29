@@ -95,6 +95,7 @@ class BotService : AccessibilityService() {
     private val outOfKeys = listOf("نفدت", "لا تملك", "ليس لديك").map { Matcher.norm(it) }
     private var refill = false
     private var visitedKeys = false
+    private var refillGoal = 1
     private var refillStart = 0L
     private var refillTries = 0
     private var codeQueue = ArrayList<String>()
@@ -459,6 +460,7 @@ class BotService : AccessibilityService() {
     private fun startRefill(why: String) {
         refill = true
         visitedKeys = true
+        refillGoal = (store.limit - store.count).coerceAtLeast(1)
         refillTries++
         refillStart = SystemClock.uptimeMillis()
         codeQueue = ArrayList()
@@ -468,7 +470,7 @@ class BotService : AccessibilityService() {
         codeCounted = false
         fails = 0
         gained = 0
-        store.status = "بجمع مفاتيح ($why)..."
+        store.status = "بجمع مفاتيح ($why) لحد $refillGoal..."
         store.append("🔑 جمع مفاتيح: $why")
         val ctx = applicationContext
         Thread {
@@ -506,19 +508,20 @@ class BotService : AccessibilityService() {
 
     /** Returns true when this tick was used by the key-collection flow. */
     private fun stepRefill(items: List<Item>, all: String, now: Long): Boolean {
-        if (now - refillStart > 240000) {
+        if (now - refillStart > 90000L + refillGoal * 15000L) {
             refill = false
             stop("جمع المفاتيح خد وقت طويل", items)
             return true
         }
         val k = keyCount(items)
-        val goal = store.keyGoal
+        val goal = refillGoal
         val verify = items.firstOrNull { it.norm == sVerify }
 
         // Success screen after a code was accepted.
         if (all.contains(sSuccess)) {
             if (!codeCounted) {
                 codeCounted = true
+                fails = 0
                 gained++
                 val c = curCode
                 store.append("🔑 مفتاح جديد من $c (عندك ${k ?: "?"})")
@@ -546,6 +549,7 @@ class BotService : AccessibilityService() {
         if (verify != null) {
             unknownSince = 0L
             if (curCode != null && codeClicked) {
+                if (errWords.any { w -> all.contains(w) }) codeClickAt = 0L
                 if (now - codeClickAt < 5000) return true
                 // No success screen: Nusuk did not accept this code.
                 fails++
@@ -616,9 +620,43 @@ class BotService : AccessibilityService() {
         return true
     }
 
+    // ---- smart fallback: read the screen and tap a button whose meaning moves the flow forward ----
+    private val goodWords = listOf(
+        "ابدأ التحدي", "بدء التحدي", "افتح الباب", "العب مرة", "متابعة", "التالي", "حسنا", "موافق", "فهمت", "تم", "ابدأ", "العب"
+    ).map { Matcher.norm(it) }
+    private val badWords = listOf(
+        "شراء", "اشتر", "الدفع", "دفع", "بطاقة", "تسجيل", "حذف", "خروج", "الغاء", "إلغاء", "كلمة", "اشتراك", "حساب", "مشاركة", "شارك"
+    ).map { Matcher.norm(it) }
+    private val errWords = listOf("غير صالح", "غير صحيح", "منتهي", "مستخدم", "خطأ", "غير موجود", "حاول مرة", "رمز غير").map { Matcher.norm(it) }
+    private val smartCount = HashMap<String, Int>()
+    private var smartTotal = 0
+    private var smartAt = 0L
+
+    private fun smartTap(items: List<Item>): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (smartTotal >= 8) return false
+        if (now - smartAt < d(1500)) return true
+        for (g in goodWords) {
+            val it = items.firstOrNull { x ->
+                x.norm.length <= 30 && (x.norm == g || x.norm.startsWith(g)) &&
+                    badWords.none { w -> x.norm.contains(w) } && (smartCount[x.norm] ?: 0) < 2
+            } ?: continue
+            smartCount[it.norm] = (smartCount[it.norm] ?: 0) + 1
+            smartTotal++
+            smartAt = now
+            store.append("👆 ضغطت \"${it.text.take(30)}\" (قراءة الشاشة)")
+            clickNode(it.node)
+            unknownSince = 0L
+            nextAt = now + d(1500)
+            return true
+        }
+        return false
+    }
+
     private fun unknown(items: List<Item>) {
         val now = SystemClock.uptimeMillis()
         if (unknownSince == 0L) unknownSince = now
+        if (now - unknownSince > 4000 && smartTap(items)) return
         if (now - unknownSince > 12000) {
             stop("شاشة مش معروفة في نسك (اتسجلت تفاصيلها تحت)", items)
         }
@@ -651,6 +689,8 @@ class BotService : AccessibilityService() {
         refill = false
         refillTries = 0
         visitedKeys = false
+        smartCount.clear()
+        smartTotal = 0
     }
 
     private fun dump(items: List<Item>): String =
