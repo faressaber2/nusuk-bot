@@ -58,9 +58,18 @@ class Bank(private val entries: List<Entry>) {
         (e.aAr + e.aEn).filter { it.isNotEmpty() }.map { Matcher.content(it) }
     }
 
-    private fun qScore(idx: Int, q: String, qt: Set<String>, arabic: Boolean): Double {
+    private val negE: List<Boolean> = entries.map { e -> e.qAr.any { Matcher.isNegated(it) } }
+
+    private fun qScore(idx: Int, q: String, qt: Set<String>, arabic: Boolean, neg: Boolean = false): Double {
         val e = entries[idx]
         if (!arabic) return Matcher.dice(q, e.qEn)
+        // A negated question ("which is NOT...") must never match its positive twin, or the other way round.
+        if (neg != negE[idx]) return minOf(qScoreRaw(idx, q, qt), 0.3)
+        return qScoreRaw(idx, q, qt)
+    }
+
+    private fun qScoreRaw(idx: Int, q: String, qt: Set<String>): Double {
+        val e = entries[idx]
         var d = 0.0
         var f = 0.0
         for ((i, x) in e.qAr.withIndex()) {
@@ -145,7 +154,7 @@ class Bank(private val entries: List<Entry>) {
         val qt = Matcher.content(q)
         val ots = opts.map { Matcher.content(it) }
 
-        val scored = entries.indices.map { it to qScore(it, q, qt, arabic) }.sortedByDescending { it.second }
+        val scored = entries.indices.map { it to qScore(it, q, qt, arabic, Matcher.isNegated(q)) }.sortedByDescending { it.second }
         if (scored.isEmpty()) return Decision.Unsure("المكتبة فاضية")
         val best = scored[0]
         val threshold = if (arabic) 0.55 else 0.8
@@ -215,3 +224,4 @@ class Bank(private val entries: List<Entry>) {
         return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, !bestHasAnswer)
     }
 }
+
