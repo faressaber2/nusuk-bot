@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">بوت تحدي نسك</string>
+    <string name="service_desc">يقرأ شاشة تطبيق نسك ويضغط على الإجابة الصحيحة في باب السيرة النبوية من تحدي نسك، ويتوقف عند أي شك أو طلب دفع أو باسورد أو صلاحية.</string>
+</resources>
