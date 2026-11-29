@@ -17,8 +17,6 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Code exchange: everyone shares their own NG- invite code and takes someone else's.
@@ -27,9 +25,6 @@ import java.net.URL
 class CodesActivity : Activity() {
 
     private companion object {
-        const val API_KEY = "AIzaSyDYM4tTG6N-TALOtPWOYufP7twFPx6ZHc8"
-        const val PROJECT = "nusk-d108a"
-        const val DOCS = "https://firestore.googleapis.com/v1/projects/$PROJECT/databases/(default)/documents"
         const val PRIMARY = 0xFF0B6E4F.toInt()
         const val PRIMARY_DARK = 0xFF064A35.toInt()
         const val BG = 0xFFF2F5F4.toInt()
@@ -203,96 +198,17 @@ class CodesActivity : Activity() {
 
     // ------------------------------------------------------------------ HTTP
 
-    private fun http(method: String, url: String, body: String?, token: String?): Pair<Int, String> {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.requestMethod = method
-        c.connectTimeout = 15000
-        c.readTimeout = 20000
-        c.setRequestProperty("Content-Type", "application/json")
-        if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
-        if (body != null) {
-            c.doOutput = true
-            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        }
-        val code = c.responseCode
-        val stream = if (code in 200..299) c.inputStream else c.errorStream
-        val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-        return code to text
-    }
-
-    private fun errMsg(text: String): String =
-        try { JSONObject(text).getJSONObject("error").getString("message") } catch (e: Exception) { text.take(120) }
-
-    /** Anonymous sign-in, refreshed when the token is about to expire. Returns the ID token. */
-    private fun auth(): String {
-        val tok = prefs.getString("idToken", "") ?: ""
-        val exp = prefs.getLong("exp", 0L)
-        if (tok.isNotEmpty() && System.currentTimeMillis() < exp - 60000) return tok
-        val refresh = prefs.getString("refresh", "") ?: ""
-        if (refresh.isNotEmpty()) {
-            val (rc, rt) = http(
-                "POST", "https://securetoken.googleapis.com/v1/token?key=$API_KEY",
-                "{\"grant_type\":\"refresh_token\",\"refresh_token\":\"$refresh\"}", null
-            )
-            if (rc in 200..299) {
-                val j = JSONObject(rt)
-                save(j.getString("id_token"), j.getString("refresh_token"), j.getString("expires_in"), j.getString("user_id"))
-                return j.getString("id_token")
-            }
-        }
-        val (sc, st) = http(
-            "POST", "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$API_KEY",
-            "{\"returnSecureToken\":true}", null
-        )
-        if (sc !in 200..299) {
-            val m = errMsg(st)
-            if (m.contains("OPERATION_NOT_ALLOWED") || m.contains("ADMIN_ONLY"))
-                throw Exception("لازم تفعّل Anonymous في Firebase Authentication (Sign-in method)")
-            throw Exception(m)
-        }
-        val j = JSONObject(st)
-        save(j.getString("idToken"), j.getString("refreshToken"), j.getString("expiresIn"), j.getString("localId"))
-        return j.getString("idToken")
-    }
-
-    private fun save(id: String, refresh: String, expiresIn: String, uid: String) {
-        prefs.edit().putString("idToken", id).putString("refresh", refresh)
-            .putLong("exp", System.currentTimeMillis() + expiresIn.toLong() * 1000)
-            .putString("uid", uid).apply()
-    }
-
-    private fun myUid() = prefs.getString("uid", "") ?: ""
-
-    private fun docUrl(code: String) = "$DOCS/codes/$code"
+    private fun myUid() = ""
 
     // ------------------------------------------------------------------ actions
 
     private fun reload() {
-        say("بحمّل الأكواد...")
+        say("بحمّل الأكواد من الموقع...")
         bg2 {
-            val token = auth()
-            val (c, t) = http("GET", "$DOCS/codes?pageSize=300&orderBy=uses", null, token)
-            if (c !in 200..299) {
-                val m = errMsg(t)
-                throw Exception(if (m.contains("permission", true)) "الصلاحيات (Rules) مش منشورة في Firestore" else m)
-            }
             val out = ArrayList<Item>()
-            val docs = JSONObject(t).optJSONArray("documents") ?: JSONArray()
-            for (i in 0 until docs.length()) {
-                val d = docs.getJSONObject(i)
-                val f = d.getJSONObject("fields")
-                val id = d.getString("name").substringAfterLast('/')
-                out.add(
-                    Item(
-                        id,
-                        f.optJSONObject("uid")?.optString("stringValue") ?: "",
-                        f.optJSONObject("name")?.optString("stringValue") ?: "",
-                        f.optJSONObject("uses")?.optString("integerValue")?.toIntOrNull() ?: 0
-                    )
-                )
-            }
+            for ((code, name, copies) in NusukKeySite.fetchItems(this)) out.add(Item(code, "", name, copies))
             items = out
-            runOnUiThread { renderList(); status.text = "${out.size} كود" }
+            runOnUiThread { renderList(); status.text = if (out.isEmpty()) "مفيش أكواد وصلت. جرّب تحدّث بعد شوية." else "${out.size} كود" }
         }
     }
 
@@ -311,30 +227,10 @@ class CodesActivity : Activity() {
         status.text = "بنشر..."
         val finalCode = code
         bg2 {
-            val token = auth()
-            val fields = JSONObject()
-                .put("code", JSONObject().put("stringValue", finalCode))
-                .put("uid", JSONObject().put("stringValue", myUid()))
-                .put("uses", JSONObject().put("integerValue", "0"))
-            if (name.isNotEmpty()) fields.put("name", JSONObject().put("stringValue", name))
-            val write = JSONObject()
-                .put("update", JSONObject().put("name", "projects/$PROJECT/databases/(default)/documents/codes/$finalCode").put("fields", fields))
-                .put("updateTransforms", JSONArray().put(JSONObject().put("fieldPath", "createdAt").put("setToServerValue", "REQUEST_TIME")))
-                .put("currentDocument", JSONObject().put("exists", false))
-            val body = JSONObject().put("writes", JSONArray().put(write)).toString()
-            val (c, t) = http("POST", "$DOCS:commit", body, token)
-            if (c !in 200..299) {
-                val m = errMsg(t)
-                throw Exception(
-                    when {
-                        m.contains("ALREADY_EXISTS") -> "الكود ده موجود قبل كده"
-                        m.contains("permission", true) -> "الصلاحيات (Rules) مش منشورة أو الكود غلط"
-                        else -> m
-                    }
-                )
-            }
-            prefs.edit().putString("mycode", finalCode).apply()
-            runOnUiThread { showMine(); codeInput.setText(""); status.text = "تم نشر كودك" }
+            val err = NusukKeySite.publish(this, finalCode, name)
+            if (err != null) throw Exception(err)
+            prefs.edit().putString("mycode", finalCode).putString("site_uploaded", finalCode).apply()
+            runOnUiThread { showMine(); codeInput.setText(""); status.text = "تم نشر كودك على nusukkey.xyz" }
             reload()
         }
     }
@@ -348,23 +244,15 @@ class CodesActivity : Activity() {
         copy(it.code)
         Toast.makeText(this, "اتنسخ ${it.code}. ادخله في نسك", Toast.LENGTH_LONG).show()
         bg2 {
-            val token = auth()
-            val write = JSONObject()
-                .put("transform", JSONObject()
-                    .put("document", "projects/$PROJECT/databases/(default)/documents/codes/${it.code}")
-                    .put("fieldTransforms", JSONArray().put(JSONObject().put("fieldPath", "uses").put("increment", JSONObject().put("integerValue", "1")))))
-            http("POST", "$DOCS:commit", JSONObject().put("writes", JSONArray().put(write)).toString(), token)
-            val used = (prefs.getString("taken", "") ?: "").split(",").filter { s -> s.isNotEmpty() }.toMutableSet()
-            used.add(it.code)
-            prefs.edit().putString("taken", used.joinToString(",")).apply()
-            reload()
+            CodeApi.markTaken(this, it.code)
+            runOnUiThread { renderList() }
         }
     }
 
     private fun takeNext() {
         val taken = (prefs.getString("taken", "") ?: "").split(",").toSet()
         val mineCode = prefs.getString("mycode", "") ?: ""
-        val pick = items.firstOrNull { it.uid != myUid() && it.code != mineCode && it.code !in taken }
+        val pick = items.firstOrNull { it.code != mineCode && it.code !in taken }
         if (pick == null) {
             status.text = "مفيش كود جديد دلوقتي. حدّث القائمة بعد شوية."
             return

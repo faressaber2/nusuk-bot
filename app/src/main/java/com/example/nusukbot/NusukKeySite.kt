@@ -41,6 +41,37 @@ object NusukKeySite {
         return code to s
     }
 
+    /** Codes with name and copy count (for the list screen). Empty on failure. */
+    fun fetchItems(ctx: Context): List<Triple<String, String, Int>> {
+        if (SystemClock.uptimeMillis() < blockedUntil) return emptyList()
+        return try {
+            val (c, t) = post("/api/codes", JSONObject().put("device", device(ctx)).put("limit", 40).put("exclude", JSONArray()).toString())
+            if (c == 403 || c == 429 || c == 503 || t.trimStart().startsWith("<")) {
+                blockedUntil = SystemClock.uptimeMillis() + 10 * 60 * 1000L
+                return emptyList()
+            }
+            if (c !in 200..299) return emptyList()
+            val arr = JSONObject(t).optJSONArray("codes") ?: return emptyList()
+            val out = ArrayList<Triple<String, String, Int>>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val code = o.optString("code")
+                if (CODE.matches(code)) out.add(Triple(code, o.optString("name"), o.optInt("copies", 0)))
+            }
+            out
+        } catch (e: Exception) { emptyList() }
+    }
+
+    /** Share a code now. Returns null on success, or a short Arabic error. */
+    fun publish(ctx: Context, code: String, name: String): String? {
+        return try {
+            val (c, t) = post("/api/share-bulk", JSONObject().put("device", device(ctx)).put("codes", JSONArray().put(code)).put("name", name).toString())
+            if (t.trimStart().startsWith("<") || c == 403 || c == 429) "الموقع رافض الطلب دلوقتي، جرّب بعد شوية"
+            else if (c in 200..299 && JSONObject(t).optBoolean("ok")) null
+            else "الموقع رفض الكود (${JSONObject(t).optString("error", c.toString())})"
+        } catch (e: Exception) { "مفيش اتصال بالموقع" }
+    }
+
     /** Fresh codes from the site (empty on any failure or while backing off after a block). */
     fun fetch(ctx: Context): List<String> {
         if (SystemClock.uptimeMillis() < blockedUntil) return emptyList()
