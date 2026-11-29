@@ -183,6 +183,7 @@ class MainActivity : Activity() {
         store = Store(this)
         Loc.load(this)
         try { checkForUpdate() } catch (_: Exception) {}
+        try { welcomeOnce() } catch (_: Exception) {}
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 33)
         }
@@ -605,6 +606,12 @@ class MainActivity : Activity() {
         appShareBtn.isClickable = true
         appShareBtn.setOnClickListener { shareApp() }
         c.addView(appShareBtn)
+        val helpBtn = tv("❓  مساعدة", 13f, PRIMARY, true)
+        helpBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
+        helpBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
+        helpBtn.isClickable = true
+        helpBtn.setOnClickListener { showHelp() }
+        c.addView(helpBtn)
 
         emptyView = tv(Loc.s("لسه ما فيش أسئلة. اضغط \"ابدأ الحل\"."), 13f, MUTED)
         emptyView.setPadding(0, dp(12), 0, 0)
@@ -830,5 +837,25 @@ class MainActivity : Activity() {
         i.type = "text/plain"
         i.putExtra(Intent.EXTRA_TEXT, "جرّب تطبيق تحدي السيرة لأندرويد. ده تطبيق مستقل ومش تابع لنسك.\nhttps://github.com/faressaber2/nusuk-bot/releases/tag/latest")
         startActivity(Intent.createChooser(i, "شارك التطبيق"))
+    }
+
+    private fun showHelp() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("المساعدة")
+            .setMessage("إزاي يشتغل؟\n• فعّل خدمة إمكانية الوصول من التطبيق ← \"بوت تحدي نسك\" ← فعّله.\n• أندرويد 13 وأحدث: لو الزر رمادي: إعدادات الموبايل ← التطبيقات ← بوت تحدي نسك ← ⋮ فوق ← \"السماح بالإعدادات المقيّدة\"، وبعدين جرّب تاني.\n• افتح نسك وادخل باب السيرة النبوية، وارجع واضغط \"ابدأ الحل\" (أو الدائرة العائمة فوق نسك).\n\nإمتى بيقف؟\n• لو مش متأكد من الإجابة أو السؤال مش في مكتبته.\n• لو ظهرت شاشة دفع أو باسورد أو طلب صلاحية.\n• لو الإجابة طلعت مش \"إجابتك صحيحة\".\n• لما يوصل لعدد الأسئلة اللي حددته.\n\nالمفاتيح\nالبوت بيجيب أكواد من موقع nusukkey.xyz لوحده ويدخلها في نسك. كودك بيتنشر هناك مرة واحدة، وتقدر توقفه من الإعدادات.\n\nالتقرير\nكل سؤال والإجابة بتتسجل. اضغط مطوّلًا على الدائرة العائمة لمشاركة تقرير التشخيص.")
+            .setPositiveButton("تمام", null)
+            .show()
+    }
+
+    private fun welcomeOnce() {
+        val sp = getSharedPreferences("loc", MODE_PRIVATE)
+        if (sp.getBoolean("welcomed", false)) return
+        sp.edit().putBoolean("welcomed", true).apply()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("أهلاً بيك في بوت تحدي نسك")
+            .setMessage("البوت بيحل أسئلة باب السيرة النبوية، ويقف فورًا عند أي شك أو طلب دفع أو باسورد.\n\n1) فعّل خدمة إمكانية الوصول.\n2) اكتب عدد الأسئلة واختار السرعة.\n3) افتح نسك لحد باب السيرة النبوية واضغط ابدأ الحل.")
+            .setPositiveButton("تمام", null)
+            .setNegativeButton("المساعدة") { _, _ -> showHelp() }
+            .show()
     }
 }

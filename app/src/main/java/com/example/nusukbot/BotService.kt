@@ -253,7 +253,7 @@ class BotService : AccessibilityService() {
 
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: ""
-        if (pkg.contains("permissioncontroller") || pkg.contains("packageinstaller") || pkg == "com.google.android.gms") {
+        if (systemGuardPkgs.any { pkg.contains(it) } || pkg == "com.google.android.gms") {
             stop("ظهرت نافذة صلاحيات أو نظام ($pkg)")
             return
         }
@@ -835,6 +835,11 @@ class BotService : AccessibilityService() {
     private val badWords = listOf(
         "شراء", "اشتر", "الدفع", "دفع", "بطاقة", "تسجيل", "حذف", "خروج", "الغاء", "إلغاء", "كلمة", "اشتراك", "حساب", "مشاركة", "شارك"
     ).map { Matcher.norm(it) }
+    private val systemGuardPkgs = listOf(
+        "permissioncontroller", "packageinstaller", "com.lbe.security", "com.miui.securitycenter",
+        "com.coloros.safecenter", "com.oplus.securitypermission", "com.iqoo.secure",
+        "com.vivo.permissionmanager", "com.huawei.systemmanager"
+    )
     private val errWords = listOf("غير صالح", "غير صحيح", "منتهي", "مستخدم", "خطأ", "غير موجود", "حاول مرة", "رمز غير").map { Matcher.norm(it) }
     private val smartCount = HashMap<String, Int>()
     private var smartTotal = 0
@@ -1003,7 +1008,7 @@ class BotService : AccessibilityService() {
             val lp = WindowManager.LayoutParams(
                 size, size,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
                 PixelFormat.TRANSLUCENT
             )
             lp.gravity = Gravity.TOP or Gravity.START
