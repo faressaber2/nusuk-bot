@@ -66,6 +66,8 @@ class MainActivity : Activity() {
     private lateinit var statAvg: TextView
     private lateinit var limitInput: EditText
     private lateinit var pkgInput: EditText
+    private lateinit var keyInput: EditText
+    private lateinit var modelInput: EditText
     private lateinit var actionBtn: TextView
     private lateinit var logList: LinearLayout
     private lateinit var emptyView: TextView
@@ -433,6 +435,36 @@ class MainActivity : Activity() {
         onlyRow.addView(sw2)
         c.addView(onlyRow)
 
+        // smart guess switch
+        val gRow = hbox()
+        val gp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        gp.setMargins(0, dp(10), 0, 0)
+        gRow.layoutParams = gp
+        val gTexts = vbox()
+        gTexts.addView(tv("تخمين ذكي بدل التوقف", 14f, INK, true))
+        gTexts.addView(tv("لو سؤالين متشابهين أو خيارين متقاربين يختار الأرجح ويكمل.", 12f, MUTED))
+        gRow.addView(gTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw3 = Switch(this)
+        sw3.isChecked = store.guess
+        sw3.setOnCheckedChangeListener { _, on -> store.guess = on }
+        gRow.addView(sw3)
+        c.addView(gRow)
+
+        // online search switch
+        val wRow = hbox()
+        val wp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        wp.setMargins(0, dp(10), 0, 0)
+        wRow.layoutParams = wp
+        val wTexts = vbox()
+        wTexts.addView(tv("البحث في النت", 14f, INK, true))
+        wTexts.addView(tv("لو السؤال مش في المكتبة يدوّر عليه في ويكيبيديا ويحفظ الإجابة لو طلعت صح.", 12f, MUTED))
+        wRow.addView(wTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw4 = Switch(this)
+        sw4.isChecked = store.web
+        sw4.setOnCheckedChangeListener { _, on -> store.web = on }
+        wRow.addView(sw4)
+        c.addView(wRow)
+
         // main action
         actionBtn = button("ابدأ الحل", PRIMARY, 0xFFFFFFFF.toInt()) { onAction() }
         actionBtn.textSize = 17f
@@ -464,6 +496,40 @@ class MainActivity : Activity() {
         pkgInput.background = bg(BG, 12, LINE)
         pkgInput.setPadding(dp(12), dp(10), dp(12), dp(10))
         box.addView(pkgInput)
+
+        val kc = tv("مفتاح Google Gemini للبحث (اختياري — يتحفظ على موبايلك بس)", 12.5f, MUTED)
+        kc.setPadding(0, dp(14), 0, dp(6))
+        box.addView(kc)
+        keyInput = EditText(this)
+        keyInput.setText(store.geminiKey)
+        keyInput.textSize = 14f
+        keyInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        keyInput.background = bg(BG, 12, LINE)
+        keyInput.setPadding(dp(12), dp(10), dp(12), dp(10))
+        keyInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { store.geminiKey = s?.toString() ?: "" }
+        })
+        box.addView(keyInput)
+
+        val mc = tv("موديل Gemini", 12.5f, MUTED)
+        mc.setPadding(0, dp(10), 0, dp(6))
+        box.addView(mc)
+        modelInput = EditText(this)
+        modelInput.setText(store.geminiModel)
+        modelInput.textSize = 14f
+        modelInput.background = bg(BG, 12, LINE)
+        modelInput.setPadding(dp(12), dp(10), dp(12), dp(10))
+        modelInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val t = s?.toString()?.trim() ?: ""
+                if (t.isNotEmpty()) store.geminiModel = t
+            }
+        })
+        box.addView(modelInput)
         c.addView(box)
         head.setOnClickListener {
             val open = box.visibility == View.VISIBLE

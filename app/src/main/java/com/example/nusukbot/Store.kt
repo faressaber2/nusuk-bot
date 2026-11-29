@@ -57,6 +57,29 @@ class Store(ctx: Context) {
         get() = p.getBoolean("bubbleOnlyNusuk", false)
         set(v) { p.edit().putBoolean("bubbleOnlyNusuk", v).apply() }
 
+    /** Smart guess: when two answers look alike, pick the likeliest instead of stopping. */
+    var guess: Boolean
+        get() = p.getBoolean("guess", true)
+        set(v) { p.edit().putBoolean("guess", v).apply() }
+
+    /** When the library has no answer, look the question up online before stopping. */
+    var web: Boolean
+        get() = p.getBoolean("web", true)
+        set(v) { p.edit().putBoolean("web", v).apply() }
+
+    /** Google Gemini key typed by the user in the app (never bundled in the APK). */
+    var geminiKey: String
+        get() = p.getString("geminiKey", "") ?: ""
+        set(v) { p.edit().putString("geminiKey", v.trim()).apply() }
+
+    var geminiModel: String
+        get() = p.getString("geminiModel", "gemini-flash-latest") ?: "gemini-flash-latest"
+        set(v) { p.edit().putString("geminiModel", v.trim()).apply() }
+
+    var wrongStreak: Int
+        get() = p.getInt("wrongStreak", 0)
+        set(v) { p.edit().putInt("wrongStreak", v).apply() }
+
     var bubbleX: Int
         get() = p.getInt("bubbleX", -1)
         set(v) { p.edit().putInt("bubbleX", v).apply() }
@@ -73,6 +96,7 @@ class Store(ctx: Context) {
     /** Fresh run: clears progress and report, keeps the limit. */
     fun begin() {
         count = 0
+        wrongStreak = 0
         log = ""
         dump = ""
         unsureQ = ""

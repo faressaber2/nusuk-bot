@@ -98,12 +98,16 @@ object Matcher {
         "في", "من", "ما", "هو", "هي", "هم", "الذي", "التي", "الذين", "ان", "علي", "الي", "عن", "مع", "كان", "كانت",
         "كم", "اي", "لماذا", "كيف", "ماذا", "هل", "اسم", "هذا", "هذه", "ذلك", "تلك", "قد", "ثم", "او", "لا", "بين",
         "عند", "بعد", "قبل", "حتي", "كل", "بما", "لم", "لن", "ايضا", "ومن", "وما", "التالي", "التاليه", "يعد", "تعد",
+        "متي", "ايه", "ايش", "مين", "فين", "امتي", "ليه", "ازاي", "كام", "دي", "ده", "اللي", "بتاع", "ديه", "دول", "قولي",
         "السوال", "الصحيحه", "الصحيح", "اختر", "هوالذي", "اول", "الاول"
     )
     /** Words that carry no meaning for matching (checked after stemming). */
     private val stopStem = setOf("نبي", "رسول", "محمد", "صحابي", "اسم", "عام", "سنه", "هجري", "هجره")
     private val numbers = mapOf(
         "2" to "اثن", "3" to "ثلاث", "10" to "عشر", "13" to "ثلاث", "40" to "اربع", "300" to "ثلاثمئه",
+        "4" to "اربع", "اربعه" to "اربع", "5" to "خمس", "خمسه" to "خمس", "6" to "ست", "سته" to "ست",
+        "7" to "سبع", "سبعه" to "سبع", "8" to "ثمان", "ثمانيه" to "ثمان", "ثماني" to "ثمان", "9" to "تسع", "تسعه" to "تسع",
+        "تلاته" to "ثلاث", "تلات" to "ثلاث", "اربعين" to "اربع", "خمسين" to "خمس",
         "مده" to "استمرت", "اثنان" to "اثن", "اثنين" to "اثن", "ثلاثه" to "ثلاث", "عشره" to "عشر", "عشرون" to "عشر"
     )
 
@@ -125,10 +129,28 @@ object Matcher {
         return numbers[t] ?: t
     }
 
+    /** Different words, same meaning (formal / Egyptian dialect / inflections). Keys are normalized forms. */
+    private val synGroups = listOf(
+        listOf("امم", "والده", "والدته", "والدتها"),
+        listOf("ابب", "والد"),
+        listOf("توفي", "مات", "وفاه", "وفاته", "توفيت", "ماتت", "وفاتها", "اتوفي"),
+        listOf("ولد", "ولادته", "ميلاده", "ميلاد", "مولد", "مولده", "ولدت", "اتولد", "اتولدت"),
+        listOf("غزوه", "معركه", "غزوات", "معارك"),
+        listOf("قائد", "قاده", "امير", "قائدا"),
+        listOf("شهيد", "استشهد", "شهداء", "استشهدوا", "استشهادهم"),
+        listOf("نزل", "نزلت", "انزلت", "نزول", "انزل"),
+        listOf("لقب", "لقبه", "يلقب", "سمي", "يسمي", "تسميه", "لقبت"),
+        listOf("بني", "بناء", "شيد", "اسس"),
+        listOf("غار", "كهف"),
+        listOf("هاجر", "هجره", "هجرته", "هاجروا")
+    )
+    private val syn: Map<String, String> = synGroups.flatMap { g -> g.drop(1).map { it to g[0] } }.toMap()
+
     /** Meaningful words of an already-normalized text (stop words removed, stemmed). */
     fun content(norm: String): Set<String> {
         val out = HashSet<String>()
-        for (tok in norm.split(' ')) {
+        for (tok0 in norm.split(' ')) {
+            val tok = syn[tok0] ?: tok0
             if (tok.length < 2 && tok.none { it.isDigit() }) continue
             if (tok in stop) continue
             val s = stem(tok)
@@ -151,5 +173,17 @@ object Matcher {
         val p = c.toDouble() / a.size
         val r = c.toDouble() / b.size
         return 2 * p * r / (p + r)
+    }
+
+    /** Search keywords from the original question text (original spelling kept, filler words dropped). */
+    fun keywords(text: String): List<String> {
+        val out = ArrayList<String>()
+        for (raw in text.split(Regex("[^\\p{L}\\p{N}]+"))) {
+            val n = norm(raw)
+            if (n.length < 2 || n in stop) continue
+            if (stem(n) in stopStem) continue
+            if (n !in out.map { norm(it) }) out.add(raw)
+        }
+        return out
     }
 }

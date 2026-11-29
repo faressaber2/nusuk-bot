@@ -33,6 +33,8 @@ class Pending(val q: String, val ans: String) {
     var confirmed = false
     var selectedAt = 0L
     var confirmAt = 0L
+    var web = false      // answer came from the online search
+    var raw = ""         // option text without the "(…)" label, used for learning
 }
 
 /**
@@ -67,6 +69,10 @@ class BotService : AccessibilityService() {
         "password", "payment", "otp"
     ).map { Matcher.norm(it) }
     private var guardSince = 0L
+    private var webKey = ""
+    private var webDone = false
+    private var webScores: DoubleArray? = null
+    private var webStart = 0L
 
     private val sCheck = Matcher.norm("تحقق من إجابتك")
     private val sHint = Matcher.norm("بمفتاحك")
@@ -252,8 +258,60 @@ class BotService : AccessibilityService() {
         if (now - stableAt < d(500)) return
 
         val b = bank ?: Bank.load(this).also { bank = it }
-        when (val d = b.decide(q.text, opts.map { it.text }, store.learned())) {
+        when (val d = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess)) {
             is Decision.Unsure -> {
+                // Not in the library: look it up online (Arabic Wikipedia) before giving up.
+                if (store.web && !d.why.startsWith("المكتبة")) {
+                    val texts = opts.map { it.text }
+                    if (webKey != key) {
+                        webKey = key
+                        webDone = false
+                        webScores = null
+                        webStart = now
+                        store.status = "بيدوّر على الإجابة في النت..."
+                        val k = key
+                        val qt = q.text
+                        val gKey = store.geminiKey
+                        val gModel = store.geminiModel
+                        Thread {
+                            // Google Gemini first (if a key was entered), then Wikipedia as a fallback.
+                            val sc = (if (gKey.isNotEmpty()) GeminiSearch.ask(gKey, gModel, qt, texts) else null)
+                                ?: WebSearch.scoreOptions(qt, texts)
+                            h.post {
+                                if (webKey == k) {
+                                    webScores = sc
+                                    webDone = true
+                                }
+                            }
+                        }.start()
+                        return
+                    }
+                    if (!webDone) {
+                        if (now - webStart < 16000) return
+                        webDone = true
+                    }
+                    val sc = webScores
+                    if (sc != null && sc.isNotEmpty()) {
+                        var top = 0
+                        for (i in sc.indices) if (sc[i] > sc[top]) top = i
+                        var second = 0.0
+                        for (i in sc.indices) if (i != top && sc[i] > second) second = sc[i]
+                        if (sc[top] >= 0.5 && (sc[top] - second >= 0.25 || (store.guess && sc[top] > second))) {
+                            val chosen = opts[top]
+                            webKey = ""
+                            store.status = "شغال..."
+                            clickNode(chosen.node)
+                            val np = Pending(q.text, chosen.text + " (بحث في النت)")
+                            np.web = true
+                            np.raw = chosen.text
+                            np.selectedAt = now
+                            pending = np
+                            nextAt = now + d(900)
+                            return
+                        }
+                    }
+                    webKey = ""
+                }
                 store.append(
                     "✋ وقفت عند: ${q.text}\n   السبب: ${d.why}\n   الخيارات: " +
                         opts.joinToString(" | ") { it.text }
@@ -265,7 +323,7 @@ class BotService : AccessibilityService() {
             is Decision.Pick -> {
                 val chosen = opts[d.index]
                 clickNode(chosen.node)
-                val np = Pending(q.text, chosen.text)
+                val np = Pending(q.text, chosen.text + (if (d.guessed) " (تخمين)" else ""))
                 np.selectedAt = now
                 pending = np
                 nextAt = now + d(900)
@@ -278,15 +336,24 @@ class BotService : AccessibilityService() {
         if (p != null && p.confirmed) {
             if (all.contains(sCorrect)) {
                 store.count = store.count + 1
+                store.wrongStreak = 0
                 store.append("${store.count}) ${p.q}\n   الإجابة: ${p.ans} ✓")
+                // An answer found online and confirmed correct is remembered for next time.
+                if (p.web && p.raw.isNotEmpty()) store.learn(p.q, p.raw)
                 pending = null
                 lastKey = ""
                 stable = 0
             } else {
                 store.append("✗ ${p.q}\n   اخترت: ${p.ans} — النتيجة مش \"إجابتك صحيحة\"")
                 pending = null
-                stop("النتيجة مش \"إجابتك صحيحة\" — وقفت", items)
-                return
+                lastKey = ""
+                stable = 0
+                store.wrongStreak = store.wrongStreak + 1
+                // Keep going after a wrong guess, but stop if it keeps happening.
+                if (!store.guess || store.wrongStreak >= 3) {
+                    stop("النتيجة مش \"إجابتك صحيحة\" — وقفت", items)
+                    return
+                }
             }
         }
         if (store.count >= store.limit) {
@@ -361,6 +428,7 @@ class BotService : AccessibilityService() {
     }
 
     private fun resetTransient() {
+        webKey = ""
         guardSince = 0L
         pending = null
         lastKey = ""

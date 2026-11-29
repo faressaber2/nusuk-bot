@@ -14,7 +14,7 @@ class Entry(
 )
 
 sealed class Decision {
-    class Pick(val index: Int, val entryId: Int, val score: Double) : Decision()
+    class Pick(val index: Int, val entryId: Int, val score: Double, val guessed: Boolean = false) : Decision()
     class Unsure(val why: String) : Decision()
 }
 
@@ -127,7 +127,12 @@ class Bank(private val entries: List<Entry>) {
     }
 
     /** Returns which option to tap, or Unsure (the bot then stops instead of guessing). */
-    fun decide(question: String, options: List<String>, learned: Map<String, String> = emptyMap()): Decision {
+    fun decide(
+        question: String,
+        options: List<String>,
+        learned: Map<String, String> = emptyMap(),
+        guess: Boolean = false
+    ): Decision {
         val q = Matcher.norm(question)
         val opts = options.map { Matcher.norm(it) }
         // Answers the user taught the bot win over the built-in library.
@@ -164,22 +169,49 @@ class Bank(private val entries: List<Entry>) {
                         }
                     }
                 }
-                if (pick != -1 && !conflict) return Decision.Pick(pick, entries[pickEntry].id, 0.9)
+                if (pick != -1 && (!conflict || guess)) return Decision.Pick(pick, entries[pickEntry].id, 0.9, conflict)
             }
             return Decision.Unsure("السؤال مش في المكتبة (أقرب تطابق ${fmt(best.second)})")
         }
-        for (i in 1 until scored.size) {
-            val (idx, s) = scored[i]
-            if (s < best.second - 0.12) break
-            // A look-alike question only matters if its (different) answer is actually among the options.
-            if (!sameAnswer(idx, best.first) && chooseOption(idx, opts, ots).second >= 0.6) {
-                return Decision.Unsure("السؤال شبه سؤال تاني بإجابة مختلفة (رقم ${entries[idx].id} و ${entries[best.first].id})")
+        // Every look-alike question in the library is a candidate; the options on screen decide between them.
+        class Cand(val idx: Int, val opt: Int, val top: Double, val second: Double, val q: Double)
+        val cands = ArrayList<Cand>()
+        var bestHasAnswer = false
+        for ((idx, s) in scored) {
+            if (s < threshold || s < best.second - 0.12) break
+            val (ti, top, second) = chooseOption(idx, opts, ots)
+            if (top >= 0.6) {
+                cands.add(Cand(idx, ti, top, second, s))
+                if (idx == best.first) bestHasAnswer = true
             }
         }
-
-        val (idx, top, second) = chooseOption(best.first, opts, ots)
-        if (top < 0.6) return Decision.Unsure("الإجابة مش موجودة بين الخيارات (أعلى تطابق ${fmt(top)})")
-        if (top - second < 0.15) return Decision.Unsure("خيارين متقاربين (${fmt(top)} و ${fmt(second)})")
-        return Decision.Pick(idx, entries[best.first].id, top)
+        if (cands.isEmpty()) {
+            return Decision.Unsure("الإجابة مش موجودة بين الخيارات")
+        }
+        // The best-matching question's own answer is missing: a look-alike question's answer may still be
+        // clearly on screen (one option matches strongly, the rest do not, no other candidate disagrees).
+        if (!bestHasAnswer && !guess) {
+            val clear = cands.filter { it.top >= 0.9 && it.second <= 0.5 }
+            val clearOpts = clear.map { it.opt }.toSet()
+            val allOpts = cands.filter { it.top >= 0.6 }.map { it.opt }.toSet()
+            if (clearOpts.size == 1 && allOpts.size == 1) {
+                val c = clear.maxByOrNull { it.q }!!
+                return Decision.Pick(c.opt, entries[c.idx].id, c.top, true)
+            }
+            return Decision.Unsure("الإجابة مش موجودة بين الخيارات")
+        }
+        cands.sortWith(compareByDescending<Cand> { it.top }.thenByDescending { it.q })
+        val c0 = cands[0]
+        val strong = cands.filter { it.top >= 0.9 }.map { it.opt }.toSet()
+        if (strong.size > 1) {
+            if (!guess) return Decision.Unsure("السؤال شبه سؤال تاني بإجابة مختلفة (رقم ${entries[cands[1].idx].id} و ${entries[c0.idx].id})")
+            val byQ = cands.filter { it.top >= 0.9 }.maxByOrNull { it.q } ?: c0
+            return Decision.Pick(byQ.opt, entries[byQ.idx].id, byQ.top, true)
+        }
+        if (c0.top - c0.second < 0.15) {
+            if (!guess) return Decision.Unsure("خيارين متقاربين (${fmt(c0.top)} و ${fmt(c0.second)})")
+            return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, true)
+        }
+        return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, !bestHasAnswer)
     }
 }
