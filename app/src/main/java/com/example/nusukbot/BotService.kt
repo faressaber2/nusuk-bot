@@ -163,6 +163,7 @@ class BotService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        ServiceState.connected = true
         store = Store(this)
         try { Diagnostics.init(this); Diagnostics.i("SERVICE", "connected, pkg=${store.pkg.ifEmpty { "-" }}") } catch (_: Exception) {}
         // Load the question bank once, up front, so the first question is not delayed.
@@ -190,11 +191,13 @@ class BotService : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onUnbind(intent: Intent?): Boolean {
+        ServiceState.connected = false
         removeBubble()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        ServiceState.connected = false
         removeBubble()
         try { removePill(); Notifier.cancel(this) } catch (_: Exception) {}
         h.removeCallbacks(tick)
@@ -613,20 +616,29 @@ class BotService : AccessibilityService() {
     }
 
     /** Current key balance: a bare number in the top third of the screen. */
+    private var lastKeyPick = -2
+
     private fun keyCount(items: List<Item>): Int? {
         val topLimit = (resources.displayMetrics.heightPixels * 0.35).toInt()
-        var best: Item? = null
-        var v = 0
+        val nearWord = Matcher.norm("مفاتيح")
+        val nearWord2 = Matcher.norm("مفتاح")
+        val cands = ArrayList<Pair<Item, Int>>()
         for (it in items) {
             val t = it.text.map { c -> if (c in '٠'..'٩') '0' + (c - '٠') else c }.joinToString("")
-            if (it.rect.top < topLimit && Regex("^\\d{1,6}$").matches(t)) {
-                if (best == null || it.rect.top < best.rect.top) {
-                    best = it
-                    v = t.toInt()
-                }
-            }
+            if (it.rect.top < topLimit && Regex("^\\d{1,6}$").matches(t)) cands.add(it to t.toInt())
         }
-        return if (best == null) null else v
+        if (cands.isEmpty()) return null
+        val h2 = resources.displayMetrics.heightPixels * 0.15
+        // Prefer a number that sits next to the word "keys" (a score or timer higher on screen is not the balance).
+        val near = cands.filter { (c, _) ->
+            items.any { o -> o !== c && (o.norm.contains(nearWord) || o.norm.contains(nearWord2)) && Math.abs(o.rect.centerY() - c.rect.centerY()) < h2 }
+        }
+        val pick = (if (near.isNotEmpty()) near else cands).minByOrNull { it.first.rect.top }!!
+        if (pick.second != lastKeyPick) {
+            lastKeyPick = pick.second
+            store.append("🔎 قريت عدد المفاتيح: ${pick.second}" + (if (near.isEmpty()) " (من غير كلمة مفاتيح جنبه)" else ""))
+        }
+        return pick.second
     }
 
     private fun startRefill(why: String) {
@@ -885,6 +897,14 @@ class BotService : AccessibilityService() {
                 return
             }
             tapWatch = null
+        }
+        if (now - unknownSince > 6000) {
+            val latin = items.count { x -> x.text.any { c -> c in 'A'..'Z' || c in 'a'..'z' } && x.text.none { c -> c in '؀'..'ۿ' } }
+            val arabic = items.count { x -> x.text.any { c -> c in '؀'..'ۿ' } }
+            if (latin > 5 && arabic < 2) {
+                stop("شاشة نسك باللغة الإنجليزية. غيّر لغة تطبيق نسك للعربية وابدأ تاني", items)
+                return
+            }
         }
         if (now - unknownSince > 4000 && smartTap(items)) return
         if (now - unknownSince > 15000) {
@@ -1212,14 +1232,24 @@ class BotService : AccessibilityService() {
         return tap(r.exactCenterX(), r.exactCenterY())
     }
 
-    private fun tap(x: Float, y: Float): Boolean {
+    private fun tap(x: Float, y: Float, retry: Boolean = true): Boolean {
         bubblePassThrough(true)
         h.postDelayed({ bubblePassThrough(false) }, 350)
         val path = Path()
         path.moveTo(x, y)
         val g = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 50))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
             .build()
-        return dispatchGesture(g, null, null)
+        val cb = object : GestureResultCallback() {
+            override fun onCancelled(gd: GestureDescription?) {
+                if (retry) h.postDelayed({ try { tap(x, y, false) } catch (_: Exception) {} }, 250)
+            }
+        }
+        return dispatchGesture(g, cb, h)
     }
+}
+
+/** True while the accessibility service is actually connected (not just enabled in settings). */
+object ServiceState {
+    @Volatile var connected = false
 }

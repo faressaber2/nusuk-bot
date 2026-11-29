@@ -627,6 +627,13 @@ class MainActivity : Activity() {
         super.onResume()
         store.appVisible = true
         h.post(refresh)
+        h.postDelayed({
+            try {
+                if (!isFinishing && serviceEnabled() && !ServiceState.connected) {
+                    android.widget.Toast.makeText(this, "الخدمة مفعّلة لكن واقفة. اقفلها وافتحها من إعدادات إمكانية الوصول.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            } catch (_: Exception) {}
+        }, 2500)
     }
 
     override fun onPause() {
