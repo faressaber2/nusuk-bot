@@ -54,6 +54,9 @@ class BotService : AccessibilityService() {
     private var stableAt = 0L
     private var unknownSince = 0L
     private var lastStepAt = 0L
+    private var lastEventTickAt = 0L
+    private var allBeforeClick = ""
+    private var refillGen = 0
     private var offSince = 0L
     private var pending: Pending? = null
 
@@ -142,7 +145,8 @@ class BotService : AccessibilityService() {
         }
         if (!store.running) return
         val now = SystemClock.uptimeMillis()
-        if (now - lastStepAt < period() / 2) return
+        if (now - lastEventTickAt < period() / 2) return
+        lastEventTickAt = now
         h.removeCallbacks(tick)
         h.post(tick)
     }
@@ -186,7 +190,7 @@ class BotService : AccessibilityService() {
         val inApp = if (allowed.isNotEmpty()) {
             pkg == allowed
         } else {
-            pkg != packageName && pkg != "com.android.systemui" && !pkg.contains("launcher")
+            pkg.contains("nusuk", true)
         }
         if (!inApp) {
             if (offSince == 0L) offSince = now
@@ -366,6 +370,8 @@ class BotService : AccessibilityService() {
     }
 
     private fun onResult(all: String, items: List<Item>, now: Long) {
+        val p0 = pending
+        if (p0 != null && !p0.confirmed) { pending = null; lastKey = ""; stable = 0 }
         val p = pending
         if (p != null && p.confirmed) {
             if (all.contains(sCorrect)) {
@@ -473,9 +479,11 @@ class BotService : AccessibilityService() {
         store.status = "بجمع مفاتيح ($why) لحد $refillGoal..."
         store.append("🔑 جمع مفاتيح: $why")
         val ctx = applicationContext
+        val gen = ++refillGen
         Thread {
             val list = try { CodeApi.fetchFree(ctx) } catch (e: Exception) { ArrayList<String>() }
             h.post {
+                if (gen != refillGen) return@post
                 codeQueue = ArrayList(list)
                 codesFetched = true
             }
@@ -549,7 +557,7 @@ class BotService : AccessibilityService() {
         if (verify != null) {
             unknownSince = 0L
             if (curCode != null && codeClicked) {
-                if (errWords.any { w -> all.contains(w) }) codeClickAt = 0L
+                if (errWords.any { w -> all.contains(w) && !allBeforeClick.contains(w) }) codeClickAt = 0L
                 if (now - codeClickAt < 5000) return true
                 // No success screen: Nusuk did not accept this code.
                 fails++
@@ -596,6 +604,7 @@ class BotService : AccessibilityService() {
                 }
                 typeInto(ed, code)
                 if (verify.node.isEnabled) {
+                    allBeforeClick = all
                     clickNode(verify.node)
                     codeClicked = true
                     codeCounted = false
