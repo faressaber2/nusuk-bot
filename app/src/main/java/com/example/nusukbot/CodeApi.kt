@@ -102,6 +102,18 @@ object CodeApi {
      * same first code. Capped at 60: enough for any run plus retries.
      */
     fun fetchFree(ctx: Context): List<String> {
+        NusukKeySite.publishMine(ctx)
+        val fb = try { fetchFirebase(ctx) } catch (e: Exception) { ArrayList<String>() }
+        val p = ctx.getSharedPreferences("codes", Context.MODE_PRIVATE)
+        val taken = (p.getString("taken", "") ?: "").split(",").toSet()
+        val mine = p.getString("mycode", "") ?: ""
+        val extra = NusukKeySite.fetch(ctx).filter { it !in taken && it != mine && it !in fb }.shuffled()
+        val all = ArrayList<String>(fb)
+        all.addAll(extra)
+        return all.take(80)
+    }
+
+    private fun fetchFirebase(ctx: Context): List<String> {
         val p = ctx.getSharedPreferences("codes", Context.MODE_PRIVATE)
         val token = auth(ctx)
         val (c, t) = http("GET", "$DOCS/codes?pageSize=300&orderBy=uses", null, token)

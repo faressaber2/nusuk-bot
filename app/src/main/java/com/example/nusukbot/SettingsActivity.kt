@@ -296,6 +296,8 @@ class SettingsActivity : Activity() {
         c.addView(sectionTitle("تبادل الأكواد وجمع المفاتيح"))
         c.addView(sectionHint("لما يخلص عدد الأسئلة، يجمع المفاتيح من قائمة الأكواد لوحده."))
 
+        val cp = getSharedPreferences("codes", MODE_PRIVATE)
+        c.addView(switchRow("مشاركة كودك على nusukkey.xyz", "بيرفع كودك مرة واحدة بس، بدون اسم أو بيانات. مفعّل افتراضيًا.", cp.getBoolean("site_upload", true)) { cp.edit().putBoolean("site_upload", it).apply() })
         c.addView(switchRow("جمع المفاتيح تلقائيًا", "بيشتغل بعد آخر سؤال في الجلسة.", store.autoKeys) { on ->
             store.autoKeys = on
             keysGoalRow.visibility = if (on) View.VISIBLE else View.GONE
