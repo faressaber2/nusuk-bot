@@ -68,7 +68,6 @@ class SettingsActivity : Activity() {
         val body = vbox()
         body.setPadding(dp(16), dp(16), dp(16), dp(16))
         body.addView(buildLimitCard())
-        body.addView(buildSpeedCard())
         body.addView(buildKeysCard())
         body.addView(buildBehaviorCard())
         body.addView(buildAdvancedCard())
@@ -441,8 +440,6 @@ class SettingsActivity : Activity() {
         limitInput.isEnabled = !running
         limitInput.alpha = if (running) 0.5f else 1f
         limitNote.text = if (running) "مقفول أثناء الحل — أوقف الأول." else ""
-        applySpeed()
-        for (v in speedViews) v.alpha = if (running) 0.5f else 1f
 
         actionBtn.text = if (running) "إيقاف" else "ابدأ الحل"
         actionBtn.background = ripple(

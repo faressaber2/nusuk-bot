@@ -198,12 +198,10 @@ class MainActivity : Activity() {
         val body = vbox()
         body.setPadding(dp(16), dp(16), dp(16), dp(24))
         body.addView(buildSetupCard())
-        body.addView(buildCodesCard())
-        body.addView(buildSettingsLink())
-        body.addView(buildTeachCard())
         body.addView(buildControlCard())
-        body.addView(buildAdvancedCard())
+        body.addView(buildTeachCard())
         body.addView(buildReportCard())
+        body.addView(buildSettingsLink())
         page.addView(body)
 
         val sv = ScrollView(this)
@@ -433,7 +431,6 @@ class MainActivity : Activity() {
         // speed
         val l2 = tv(Loc.s("السرعة"), 13.5f, MUTED, true)
         l2.setPadding(0, dp(16), 0, dp(6))
-        c.addView(l2)
         val seg = hbox()
         seg.background = bg(BG, 14, LINE)
         seg.setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -451,7 +448,6 @@ class MainActivity : Activity() {
             speedViews.add(s)
             seg.addView(s, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        c.addView(seg)
 
         // floating bubble switch
         val bubRow = hbox()
@@ -466,7 +462,6 @@ class MainActivity : Activity() {
         sw.isChecked = store.bubble
         sw.setOnCheckedChangeListener { _, on -> store.bubble = on }
         bubRow.addView(sw)
-        c.addView(bubRow)
 
         val onlyRow = hbox()
         val op = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -477,7 +472,6 @@ class MainActivity : Activity() {
         sw2.isChecked = store.bubbleOnlyNusuk
         sw2.setOnCheckedChangeListener { _, on -> store.bubbleOnlyNusuk = on }
         onlyRow.addView(sw2)
-        c.addView(onlyRow)
 
         // smart guess switch
         val gRow = hbox()
@@ -492,7 +486,6 @@ class MainActivity : Activity() {
         sw3.isChecked = store.guess
         sw3.setOnCheckedChangeListener { _, on -> store.guess = on }
         gRow.addView(sw3)
-        c.addView(gRow)
 
         // online search switch
         val wRow = hbox()
@@ -507,7 +500,6 @@ class MainActivity : Activity() {
         sw4.isChecked = store.web
         sw4.setOnCheckedChangeListener { _, on -> store.web = on }
         wRow.addView(sw4)
-        c.addView(wRow)
 
         // main action
         actionBtn = button(Loc.s("ابدأ الحل"), PRIMARY, 0xFFFFFFFF.toInt()) { onAction() }

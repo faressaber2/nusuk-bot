@@ -44,8 +44,8 @@ class Store(ctx: Context) {
 
     /** 0 = عادي, 1 = سريع, 2 = فائق */
     var speed: Int
-        get() = p.getInt("speed", 1)
-        set(v) { p.edit().putInt("speed", v).apply() }
+        get() = 2
+        set(v) { }
 
     var startedAt: Long
         get() = p.getLong("startedAt", 0L)
