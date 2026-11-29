@@ -35,14 +35,42 @@ class Pending(val q: String, val ans: String) {
     var confirmAt = 0L
     var web = false      // answer came from the online search
     var raw = ""         // option text without the "(…)" label, used for learning
+    var optNorm = ""     // normalized option text, so the same option can be re-selected
+    var reselected = false
 }
+
+/** A navigation tap whose result we watch: retried if nothing changes, and timed for adaptive waits. */
+private class TapWatch(
+    val x: Float,
+    val y: Float,
+    var at: Long,
+    val wait: Long,
+    var tries: Int,
+    val expect: Set<Int>
+)
 
 /**
  * Drives the Nusuk daily challenge, "السيرة النبوية" door only:
  * home -> doors -> key dialog -> question -> answer -> confirm -> result -> play again.
  * It stops (never guesses) when unsure, on payment/password/permission screens, or at the limit.
+ *
+ * Screen understanding: every screen is found by fuzzy label matching (normalized contains +
+ * trigram dice), so small wording changes in Nusuk do not break the flow. Navigation taps are
+ * watched: if the expected screen never shows, the tap is retried at the same coordinates, and
+ * the measured transition time stretches or shrinks every later wait (adaptive timing).
  */
 class BotService : AccessibilityService() {
+
+    private companion object {
+        const val ST_UNKNOWN = 0
+        const val ST_QUESTION = 1   // card with "تحقق من إجابتك"
+        const val ST_SHEET = 2      // key dialog "هل تريد استخدام مفتاحك" / "افتح الباب"
+        const val ST_RESULT = 3     // result screen with "العب مرة أخرى"
+        const val ST_DOORS = 4      // "اختر الباب"
+        const val ST_HOME = 5       // home pill "ابدأ التحدي"
+        const val ST_KEYS = 6       // keys tab: field + "تحقق من الرمز"
+        const val ST_SUCCESS = 7    // "حصلت على مفتاح جديد"
+    }
 
     private val h = Handler(Looper.getMainLooper())
     private lateinit var store: Store
@@ -59,6 +87,11 @@ class BotService : AccessibilityService() {
     private var refillGen = 0
     private var offSince = 0L
     private var pending: Pending? = null
+
+    // ---- adaptive timing: EMA of (actual transition time / planned wait), scales every d() ----
+    private var latEma = 1.0
+    private var latSamples = 0
+    private var tapWatch: TapWatch? = null
 
     // Normalized once (Matcher.norm) so manual spelling differences do not matter.
     // System permission dialogs are caught by the package check in step(); these are only phrases
@@ -84,7 +117,6 @@ class BotService : AccessibilityService() {
     private val sPlayAgain = Matcher.norm("العب مرة أخرى")
     private val sCorrect = Matcher.norm("إجابتك صحيحة")
     private val sDoors = Matcher.norm("اختر الباب")
-    private val sSeerah = Matcher.norm("السيرة النبوية")
     private val sStart = Matcher.norm("ابدأ التحدي")
     private val sStart2 = Matcher.norm("بدء التحدي")
 
@@ -92,9 +124,6 @@ class BotService : AccessibilityService() {
     private val sKeysTab = Matcher.norm("المفاتيح")
     private val sPlayTab = Matcher.norm("العب")
     private val sPlayTab2 = Matcher.norm("ابدأ")
-    private val sVerify = Matcher.norm("تحقق من الرمز")
-    private val sSuccess = Matcher.norm("حصلت على مفتاح جديد")
-    private val sAddMore = Matcher.norm("أضف رمزًا جديدًا")
     private val outOfKeys = listOf("نفدت", "لا تملك", "ليس لديك").map { Matcher.norm(it) }
     private var refill = false
     private var visitedKeys = false
@@ -107,6 +136,7 @@ class BotService : AccessibilityService() {
     private var codeClicked = false
     private var codeClickAt = 0L
     private var codeCounted = false
+    private var keysBefore = -1
     private var fails = 0
     private var gained = 0
     private var curRoot: AccessibilityNodeInfo? = null
@@ -123,9 +153,12 @@ class BotService : AccessibilityService() {
         }
     }
 
-    /** Every wait is scaled by the speed mode chosen in the app. */
-    private fun d(ms: Long): Long = (ms * store.speedFactor).toLong().coerceAtLeast(60L)
-    private fun period(): Long = d(600L).coerceAtLeast(100L)
+    /** Every wait is scaled by the speed mode and by how slow the phone/network has proven to be. */
+    private fun d(ms: Long): Long = (ms * store.speedFactor * latFactor()).toLong().coerceAtLeast(60L)
+    private fun period(): Long = d(600L).coerceAtLeast(150L)
+
+    /** 1.0 until enough transitions were measured; then 0.8 (fast phone) .. 2.5 (slow phone). */
+    private fun latFactor(): Double = if (latSamples < 3) 1.0 else latEma.coerceIn(0.8, 2.5)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -162,6 +195,40 @@ class BotService : AccessibilityService() {
         removeBubble()
         h.removeCallbacks(tick)
         super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ fuzzy screen reading
+
+    /** "تحقق من إجابتك" button, tolerant of small wording changes. */
+    private fun isCheckBtn(it: Item): Boolean =
+        it.norm.contains("تحقق") && (it.norm.contains("اجاب") || Matcher.dice(it.norm, sCheck) >= 0.7)
+
+    /** "تحقق من الرمز" button on the keys tab. */
+    private fun isVerifyBtn(it: Item): Boolean =
+        it.norm.contains("تحقق") && it.norm.contains("رمز")
+
+    /** Short button/label lookup: exact, prefix, contains, or trigram-similar (wording may drift). */
+    private fun findLabel(items: List<Item>, vararg targets: String, maxLen: Int = 36, thr: Double = 0.78): Item? {
+        for (t in targets) {
+            val hit = items.firstOrNull { x ->
+                x.norm.isNotEmpty() && x.norm.length <= maxLen &&
+                    (x.norm == t || x.norm.startsWith(t) || x.norm.contains(t) || Matcher.dice(x.norm, t) >= thr)
+            }
+            if (hit != null) return hit
+        }
+        return null
+    }
+
+    /** Which known Nusuk screen is showing right now. Order matters: most specific first. */
+    private fun classify(items: List<Item>, all: String): Int = when {
+        items.any(::isCheckBtn) -> ST_QUESTION
+        items.any(::isVerifyBtn) -> ST_KEYS
+        all.contains("مفتاح جديد") -> ST_SUCCESS
+        all.contains(sDialog) -> ST_SHEET
+        all.contains(sPlayAgain) -> ST_RESULT
+        all.contains(sDoors) -> ST_DOORS
+        items.any { it.norm == sStart || it.norm == sStart2 || Matcher.dice(it.norm, sStart) >= 0.8 } -> ST_HOME
+        else -> ST_UNKNOWN
     }
 
     // ------------------------------------------------------------------ main loop
@@ -203,60 +270,88 @@ class BotService : AccessibilityService() {
         collect(root, items, 0)
         val all = items.joinToString(" | ") { it.norm }
         curRoot = root
+        val state = classify(items, all)
+        watchTransition(state, now)
 
-        if (store.autoKeys && !refill && items.none { it.norm == sCheck } && all.contains(sDoors)) {
+        if (store.autoKeys && !refill && state == ST_DOORS) {
             val k = keyCount(items)
             if (!visitedKeys) startRefill("فحص المفاتيح بعد بدء التحدي")
             else if (k != null && k < 1) startRefill("المفاتيح خلصت")
         }
-        if (refill && items.none { it.norm == sCheck }) {
-            if (stepRefill(items, all, now)) return
+        if (refill && state != ST_QUESTION) {
+            if (stepRefill(items, all, now, state)) return
         }
 
-        val checkBtn = items.firstOrNull { it.norm == sCheck }
-        when {
-            checkBtn != null -> {
+        when (state) {
+            ST_QUESTION -> {
                 unknownSince = 0L
-                onQuestion(items, checkBtn, now)
+                onQuestion(items, items.first(::isCheckBtn), now)
             }
-            all.contains(sDialog) -> {
+            ST_SHEET -> {
                 unknownSince = 0L
                 if (guard(all, items)) return
-                val b = items.firstOrNull { it.norm == sOpenDoor }
+                val b = findLabel(items, sOpenDoor)
                 if (b == null) {
                     unknown(items)
                 } else {
-                    clickNode(b.node)
-                    nextAt = now + d(2200)
+                    clickNav(b, 2200, ST_QUESTION)
                 }
             }
-            all.contains(sPlayAgain) -> {
+            ST_RESULT -> {
                 unknownSince = 0L
                 if (guard(all, items)) return
                 onResult(all, items, now)
             }
-            all.contains(sDoors) -> {
+            ST_DOORS -> {
                 unknownSince = 0L
                 if (guard(all, items)) return
-                val b = items.firstOrNull { it.norm == sSeerah }
+                val b = items.firstOrNull { it.norm.contains("سيره") }
                 if (b == null) {
                     unknown(items)
                 } else {
-                    clickNode(b.node)
-                    nextAt = now + d(1800)
+                    clickNav(b, 1800, ST_SHEET, ST_QUESTION)
                 }
             }
-            items.any { it.norm == sStart || it.norm == sStart2 } -> {
+            ST_HOME -> {
                 unknownSince = 0L
-                val b = items.first { it.norm == sStart || it.norm == sStart2 }
-                clickNode(b.node)
-                nextAt = now + d(2200)
+                val b = findLabel(items, sStart, sStart2)
+                if (b == null) {
+                    unknown(items)
+                } else {
+                    clickNav(b, 2200, ST_DOORS, ST_SHEET)
+                }
             }
             else -> {
                 if (guard(all, items)) return
                 unknown(items)
             }
         }
+    }
+
+    // ------------------------------------------------------------------ adaptive timing + tap retry
+
+    /** Learns how long transitions really take, and forgets taps that led somewhere known. */
+    private fun watchTransition(state: Int, now: Long) {
+        val w = tapWatch ?: return
+        if (state == ST_UNKNOWN) return
+        if (state in w.expect) {
+            val dt = now - w.at
+            if (dt >= 100 && w.wait > 0) {
+                val ratio = (dt.toDouble() / w.wait).coerceIn(0.2, 4.0)
+                latEma = if (latSamples == 0) ratio else 0.65 * latEma + 0.35 * ratio
+                latSamples++
+            }
+        }
+        // Reached any known screen: this tap is done (whether or not it was the expected one).
+        tapWatch = null
+    }
+
+    /** Navigation tap we can retry and time. Never used for answer options or the check button. */
+    private fun clickNav(it: Item, waitMs: Long, vararg expect: Int) {
+        val now = SystemClock.uptimeMillis()
+        clickNode(it.node)
+        tapWatch = TapWatch(it.rect.exactCenterX(), it.rect.exactCenterY(), now, d(waitMs), 1, expect.toSet())
+        nextAt = now + d(waitMs).coerceAtLeast(600L)
     }
 
     // ------------------------------------------------------------------ screens
@@ -269,11 +364,22 @@ class BotService : AccessibilityService() {
                     clickNode(checkBtn.node)
                     p.confirmed = true
                     p.confirmAt = now
-                    nextAt = now + d(1500)
-                } else if (now - p.selectedAt > 6000) {
-                    stop("زر \"تحقق من إجابتك\" ما اشتغلش بعد اختيار الإجابة", items)
+                    nextAt = now + d(1500).coerceAtLeast(700L)
+                } else if (now - p.selectedAt > d(3500)) {
+                    if (!p.reselected) {
+                        // The check button never enabled: the first tap probably missed. Select again.
+                        p.reselected = true
+                        val opt = if (p.optNorm.isNotEmpty()) items.firstOrNull { it.norm == p.optNorm } else null
+                        if (opt != null) {
+                            clickNode(opt.node)
+                            store.append("🔁 اعدت اختيار الإجابة — زر التحقق ما اتفعلش")
+                        }
+                        p.selectedAt = now
+                    } else if (now - p.selectedAt > d(6000)) {
+                        stop("زر \"تحقق من إجابتك\" ما اشتغلش بعد اختيار الإجابة", items)
+                    }
                 }
-            } else if (now - p.confirmAt > 15000) {
+            } else if (now - p.confirmAt > 15000 * latFactor().coerceAtLeast(1.0)) {
                 stop("ما ظهرتش نتيجة بعد التأكيد", items)
             }
             return
@@ -293,7 +399,7 @@ class BotService : AccessibilityService() {
             return
         }
         // Same text on screen for a short moment = the card finished rendering.
-        if (now - stableAt < d(500)) return
+        if (now - stableAt < d(500).coerceAtLeast(150L)) return
 
         val b = bank ?: Bank.load(this).also { bank = it }
         when (val d = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess)) {
@@ -325,7 +431,7 @@ class BotService : AccessibilityService() {
                         return
                     }
                     if (!webDone) {
-                        if (now - webStart < 16000) return
+                        if (now - webStart < 16000 * latFactor().coerceAtLeast(1.0)) return
                         webDone = true
                     }
                     val sc = webScores
@@ -342,9 +448,10 @@ class BotService : AccessibilityService() {
                             val np = Pending(q.text, chosen.text + " (بحث في النت)")
                             np.web = true
                             np.raw = chosen.text
+                            np.optNorm = chosen.norm
                             np.selectedAt = now
                             pending = np
-                            nextAt = now + d(900)
+                            nextAt = now + d(900).coerceAtLeast(380L)
                             return
                         }
                     }
@@ -362,9 +469,11 @@ class BotService : AccessibilityService() {
                 val chosen = opts[d.index]
                 clickNode(chosen.node)
                 val np = Pending(q.text, chosen.text + (if (d.guessed) " (تخمين)" else ""))
+                np.raw = chosen.text
+                np.optNorm = chosen.norm
                 np.selectedAt = now
                 pending = np
-                nextAt = now + d(900)
+                nextAt = now + d(900).coerceAtLeast(380L)
             }
         }
     }
@@ -385,6 +494,12 @@ class BotService : AccessibilityService() {
                 stable = 0
             } else {
                 store.append("✗ ${p.q}\n   اخترت: ${p.ans} — النتيجة مش \"إجابتك صحيحة\"")
+                // Nusuk often shows the right answer on the result screen: read it and learn it.
+                val shown = readCorrectAnswer(items)
+                if (shown != null) {
+                    store.learn(p.q, shown)
+                    store.append("📚 حفظت الإجابة الصحيحة من الشاشة: $shown")
+                }
                 pending = null
                 lastKey = ""
                 stable = 0
@@ -400,28 +515,64 @@ class BotService : AccessibilityService() {
             stop("اكتمل الحد اللي حددته: ${store.count} سؤال", done = true)
             return
         }
-        val again = items.firstOrNull { it.norm.contains(sPlayAgain) }
+        val again = items.firstOrNull { it.norm.contains(sPlayAgain) || Matcher.dice(it.norm, sPlayAgain) >= 0.8 }
         if (again == null) {
             unknown(items)
             return
         }
-        clickNode(again.node)
-        nextAt = now + d(2200)
+        clickNav(again, 2200, ST_DOORS, ST_SHEET, ST_HOME)
     }
 
-    /** Question = top-most text on the card; options = the texts under it (button, hint and key count excluded). */
+    /** Reads "الإجابة الصحيحة: …" off the result screen (same line, or the text right under the label). */
+    private fun readCorrectAnswer(items: List<Item>): String? {
+        val lab = items.firstOrNull { it.norm.contains("الاجابه الصحيحه") } ?: return null
+        var ans = lab.text.substringAfterLast(':').substringAfterLast('：').trim()
+        if (Matcher.norm(ans).length < 2 || Matcher.norm(ans) == Matcher.norm(lab.text)) {
+            val below = items.filter {
+                it !== lab && it.norm.isNotEmpty() && it.rect.top >= lab.rect.bottom - dp(4)
+            }.minByOrNull { it.rect.top }
+            if (below != null) ans = below.text.trim()
+        }
+        return if (Matcher.norm(ans).length >= 2 && ans.length <= 80) ans else null
+    }
+
+    /**
+     * Question = top-most text on the card; options = the texts under it.
+     * Screen headers (title / progress) above the question are dropped, and a question that
+     * wraps into two text lines is merged back into one.
+     */
     private fun parseQuestion(items: List<Item>): Pair<Item, List<Item>>? {
         val screenH = resources.displayMetrics.heightPixels
         val cand = items.filter {
             it.norm.isNotEmpty() &&
                 !it.norm.matches(Regex("\\d+")) &&
-                it.norm != sCheck &&
+                !isCheckBtn(it) &&
                 !it.norm.startsWith(sHint) &&
                 it.rect.height() < screenH * 0.4
         }.sortedBy { it.rect.top }
         if (cand.size < 3) return null
-        val q = cand[0]
-        val opts = cand.drop(1).filter { it.rect.top >= q.rect.bottom - 10 }
+
+        // Drop header lines above the question (e.g. "تحدي السيرة", "سؤال 3", "نقاطك").
+        val headerWords = listOf("تحدي", "السيره النبويه", "سؤال", "نقاط", "مرحله").map { Matcher.norm(it) }
+        var list = cand.dropWhile { c -> c.norm.length <= 40 && headerWords.any { w -> c.norm.contains(w) } }
+        if (list.size < 3) list = cand
+
+        // Merge wrapped question lines: a line that sits almost directly under the previous one
+        // belongs to the question, not to the options (options have visible gaps between them).
+        var q = list[0]
+        var bottom = q.rect.bottom
+        var rest = list.drop(1)
+        while (rest.size > 2) {
+            val nxt = rest[0]
+            val gap = nxt.rect.top - bottom
+            if (gap < -dp(4) || gap > dp(6)) break
+            val r = Rect(q.rect)
+            r.bottom = nxt.rect.bottom
+            q = Item(q.text + " " + nxt.text, q.norm + " " + nxt.norm, r, q.node, q.cls, q.clickable)
+            bottom = nxt.rect.bottom
+            rest = rest.drop(1)
+        }
+        val opts = rest.filter { it.rect.top >= bottom - dp(6) }
         if (opts.size < 2 || opts.size > 6) return null
         return Pair(q, opts)
     }
@@ -448,12 +599,14 @@ class BotService : AccessibilityService() {
         return true
     }
 
+    /** Current key balance: a bare number in the top third of the screen. */
     private fun keyCount(items: List<Item>): Int? {
+        val topLimit = (resources.displayMetrics.heightPixels * 0.35).toInt()
         var best: Item? = null
         var v = 0
         for (it in items) {
             val t = it.text.map { c -> if (c in '٠'..'٩') '0' + (c - '٠') else c }.joinToString("")
-            if (it.rect.top < 700 && Regex("^\\d{1,6}$").matches(t)) {
+            if (it.rect.top < topLimit && Regex("^\\d{1,6}$").matches(t)) {
                 if (best == null || it.rect.top < best.rect.top) {
                     best = it
                     v = t.toInt()
@@ -466,6 +619,8 @@ class BotService : AccessibilityService() {
     private fun startRefill(why: String) {
         refill = true
         visitedKeys = true
+        tapWatch = null
+        // Keys still needed = questions left to answer; keys already in the balance count toward it.
         refillGoal = (store.limit - store.count).coerceAtLeast(1)
         refillTries++
         refillStart = SystemClock.uptimeMillis()
@@ -474,6 +629,7 @@ class BotService : AccessibilityService() {
         curCode = null
         codeClicked = false
         codeCounted = false
+        keysBefore = -1
         fails = 0
         gained = 0
         store.status = "بجمع مفاتيح ($why) لحد $refillGoal..."
@@ -515,18 +671,19 @@ class BotService : AccessibilityService() {
     }
 
     /** Returns true when this tick was used by the key-collection flow. */
-    private fun stepRefill(items: List<Item>, all: String, now: Long): Boolean {
-        if (now - refillStart > 90000L + refillGoal * 15000L) {
+    private fun stepRefill(items: List<Item>, all: String, now: Long, state: Int): Boolean {
+        val timeLimit = ((90000L + refillGoal * 15000L) * latFactor().coerceAtLeast(1.0)).toLong()
+        if (now - refillStart > timeLimit) {
             refill = false
             stop("جمع المفاتيح خد وقت طويل", items)
             return true
         }
         val k = keyCount(items)
         val goal = refillGoal
-        val verify = items.firstOrNull { it.norm == sVerify }
+        val verify = items.firstOrNull(::isVerifyBtn)
 
         // Success screen after a code was accepted.
-        if (all.contains(sSuccess)) {
+        if (state == ST_SUCCESS) {
             if (!codeCounted) {
                 codeCounted = true
                 fails = 0
@@ -544,7 +701,7 @@ class BotService : AccessibilityService() {
                 endRefill() // normal flow clicks "العب مرة أخرى"
                 return false
             }
-            val more = items.firstOrNull { it.norm.contains(sAddMore) }
+            val more = items.firstOrNull { it.norm.contains("اضف") && it.norm.contains("رمز") }
             if (more == null) {
                 unknown(items)
                 return true
@@ -558,17 +715,42 @@ class BotService : AccessibilityService() {
             unknownSince = 0L
             if (curCode != null && codeClicked) {
                 if (errWords.any { w -> all.contains(w) && !allBeforeClick.contains(w) }) codeClickAt = 0L
-                if (now - codeClickAt < 5000) return true
+                // Success without a success screen: the key balance went up.
+                val kNow = keyCount(items)
+                if (kNow != null && keysBefore >= 0 && kNow > keysBefore) {
+                    gained++
+                    fails = 0
+                    val c = curCode
+                    store.append("🔑 مفتاح جديد من $c (بدون شاشة نجاح، العدد $kNow)")
+                    if (c != null) {
+                        val ctx = applicationContext
+                        Thread { try { CodeApi.countUse(ctx, c) } catch (_: Exception) {} }.start()
+                    }
+                    curCode = null
+                    codeClicked = false
+                    if (kNow >= goal) {
+                        val tab = items.firstOrNull { it.norm == sPlayTab || it.norm == sPlayTab2 }
+                        endRefill()
+                        if (tab != null) clickNode(tab.node)
+                    }
+                    return true
+                }
+                // Slow networks get a longer wait before we call the code rejected.
+                val waitMs = (5000 * latFactor()).toLong().coerceIn(2500, 15000)
+                if (now - codeClickAt < waitMs) return true
                 // No success screen: Nusuk did not accept this code.
                 fails++
                 store.append("✗ الكود ${curCode} ما اتقبلش")
                 curCode = null
                 codeClicked = false
+                // Back off a little between failed codes.
+                nextAt = now + d(800 + fails * 400L)
                 if (fails >= 6) {
                     refill = false
                     stop("كذا كود اترفض ورا بعض", items)
                     return true
                 }
+                return true
             }
             if (k != null && k >= goal) {
                 val tab = items.firstOrNull { it.norm == sPlayTab || it.norm == sPlayTab2 }
@@ -592,6 +774,7 @@ class BotService : AccessibilityService() {
                 }
                 curCode = next
                 codeClicked = false
+                keysBefore = k ?: -1
                 CodeApi.markTakenAsync(applicationContext, next)
             }
             val code = curCode ?: return true
@@ -618,7 +801,7 @@ class BotService : AccessibilityService() {
         }
 
         // Anywhere else: go to the keys tab.
-        val tab = items.firstOrNull { it.norm == sKeysTab }
+        val tab = items.firstOrNull { it.norm == sKeysTab || Matcher.dice(it.norm, sKeysTab) >= 0.8 }
         if (tab == null) {
             unknown(items)
             return true
@@ -647,7 +830,8 @@ class BotService : AccessibilityService() {
         if (now - smartAt < d(1500)) return true
         for (g in goodWords) {
             val it = items.firstOrNull { x ->
-                x.norm.length <= 30 && (x.norm == g || x.norm.startsWith(g)) &&
+                x.norm.length <= 30 &&
+                    (x.norm == g || x.norm.startsWith(g) || Matcher.dice(x.norm, g) >= 0.82) &&
                     badWords.none { w -> x.norm.contains(w) } && (smartCount[x.norm] ?: 0) < 2
             } ?: continue
             smartCount[it.norm] = (smartCount[it.norm] ?: 0) + 1
@@ -665,8 +849,21 @@ class BotService : AccessibilityService() {
     private fun unknown(items: List<Item>) {
         val now = SystemClock.uptimeMillis()
         if (unknownSince == 0L) unknownSince = now
+        // A navigation tap that led nowhere gets retried at the same coordinates before anything else.
+        val w = tapWatch
+        if (w != null && now - w.at > w.wait + w.wait / 2) {
+            if (w.tries < 3) {
+                w.tries++
+                w.at = now
+                store.append("🔁 الشاشة ما اتغيرتش — بعيد الضغطة (${w.tries}/3)")
+                tap(w.x, w.y)
+                nextAt = now + d(1200)
+                return
+            }
+            tapWatch = null
+        }
         if (now - unknownSince > 4000 && smartTap(items)) return
-        if (now - unknownSince > 12000) {
+        if (now - unknownSince > 15000) {
             stop("شاشة مش معروفة في نسك (اتسجلت تفاصيلها تحت)", items)
         }
     }
@@ -698,6 +895,9 @@ class BotService : AccessibilityService() {
         refill = false
         refillTries = 0
         visitedKeys = false
+        tapWatch = null
+        latEma = 1.0
+        latSamples = 0
         smartCount.clear()
         smartTotal = 0
     }
