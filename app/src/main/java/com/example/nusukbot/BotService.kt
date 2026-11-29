@@ -190,7 +190,7 @@ class BotService : AccessibilityService() {
 
     /** Every wait is scaled by the speed mode and by how slow the phone/network has proven to be. */
     private fun d(ms: Long): Long = (ms * store.speedFactor * latFactor()).toLong().coerceAtLeast(60L)
-    private fun period(): Long = d(600L).coerceAtLeast(150L)
+    private fun period(): Long = d(600L).coerceAtLeast(100L)
 
     /** 1.0 until enough transitions were measured; then 0.8 (fast phone) .. 2.5 (slow phone). */
     private fun latFactor(): Double = if (latSamples < 3) 1.0 else latEma.coerceIn(0.8, 2.5)
@@ -392,7 +392,7 @@ class BotService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         clickNode(it.node)
         tapWatch = TapWatch(it.rect.exactCenterX(), it.rect.exactCenterY(), now, d(waitMs), 1, expect.toSet())
-        nextAt = now + d(waitMs).coerceAtLeast(600L)
+        nextAt = now + d(waitMs).coerceAtLeast(350L)
     }
 
     // ------------------------------------------------------------------ screens
@@ -405,7 +405,7 @@ class BotService : AccessibilityService() {
                     clickNode(checkBtn.node)
                     p.confirmed = true
                     p.confirmAt = now
-                    nextAt = now + d(1500).coerceAtLeast(700L)
+                    nextAt = now + d(1500).coerceAtLeast(350L)
                 } else if (now - p.selectedAt > d(3500)) {
                     if (!p.reselected) {
                         // The check button never enabled: the first tap probably missed. Select again.
@@ -440,7 +440,7 @@ class BotService : AccessibilityService() {
             return
         }
         // Same text on screen for a short moment = the card finished rendering.
-        if (now - stableAt < d(500).coerceAtLeast(150L)) return
+        if (now - stableAt < d(500).coerceAtLeast(100L)) return
 
         val b = bank ?: Bank.load(this).also { bank = it }
         when (val d = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess)) {
@@ -492,7 +492,7 @@ class BotService : AccessibilityService() {
                             np.optNorm = chosen.norm
                             np.selectedAt = now
                             pending = np
-                            nextAt = now + d(900).coerceAtLeast(380L)
+                            nextAt = now + d(900).coerceAtLeast(200L)
                             return
                         }
                     }
@@ -516,7 +516,7 @@ class BotService : AccessibilityService() {
                 np.optNorm = chosen.norm
                 np.selectedAt = now
                 pending = np
-                nextAt = now + d(900).coerceAtLeast(380L)
+                nextAt = now + d(900).coerceAtLeast(200L)
             }
         }
     }
