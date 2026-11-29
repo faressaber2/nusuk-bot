@@ -6,6 +6,14 @@ import android.content.Context
 class Store(ctx: Context) {
     private val p = ctx.getSharedPreferences("bot", Context.MODE_PRIVATE)
 
+    var autoKeys: Boolean
+        get() = p.getBoolean("autoKeys", true)
+        set(v) { p.edit().putBoolean("autoKeys", v).apply() }
+
+    var keyGoal: Int
+        get() = p.getInt("keyGoal", 5)
+        set(v) { p.edit().putInt("keyGoal", v).apply() }
+
     var running: Boolean
         get() = p.getBoolean("running", false)
         set(v) { p.edit().putBoolean("running", v).apply() }

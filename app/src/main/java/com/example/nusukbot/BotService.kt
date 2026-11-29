@@ -84,6 +84,26 @@ class BotService : AccessibilityService() {
     private val sSeerah = Matcher.norm("السيرة النبوية")
     private val sStart = Matcher.norm("ابدأ التحدي")
 
+    // ---- auto key collection (Nusuk "المفاتيح" tab) ----
+    private val sKeysTab = Matcher.norm("المفاتيح")
+    private val sPlayTab = Matcher.norm("العب")
+    private val sVerify = Matcher.norm("تحقق من الرمز")
+    private val sSuccess = Matcher.norm("حصلت على مفتاح جديد")
+    private val sAddMore = Matcher.norm("أضف رمزًا جديدًا")
+    private val outOfKeys = listOf("نفدت", "لا تملك", "ليس لديك").map { Matcher.norm(it) }
+    private var refill = false
+    private var refillStart = 0L
+    private var refillTries = 0
+    private var codeQueue = ArrayList<String>()
+    private var codesFetched = false
+    private var curCode: String? = null
+    private var codeClicked = false
+    private var codeClickAt = 0L
+    private var codeCounted = false
+    private var fails = 0
+    private var gained = 0
+    private var curRoot: AccessibilityNodeInfo? = null
+
     private val tick = object : Runnable {
         override fun run() {
             try {
@@ -174,6 +194,15 @@ class BotService : AccessibilityService() {
         val items = ArrayList<Item>()
         collect(root, items, 0)
         val all = items.joinToString(" | ") { it.norm }
+        curRoot = root
+
+        if (store.autoKeys && !refill && items.none { it.norm == sCheck } && all.contains(sDoors)) {
+            val k = keyCount(items)
+            if (k != null && k < 1) startRefill("المفاتيح خلصت")
+        }
+        if (refill && items.none { it.norm == sCheck }) {
+            if (stepRefill(items, all, now)) return
+        }
 
         val checkBtn = items.firstOrNull { it.norm == sCheck }
         when {
@@ -395,12 +424,190 @@ class BotService : AccessibilityService() {
             guardSince = 0L
             return false
         }
+        if (store.autoKeys && !refill && refillTries < 3 && g in outOfKeys) {
+            startRefill("ظهرت رسالة نفاد المفاتيح")
+            return true
+        }
         val now = SystemClock.uptimeMillis()
         if (guardSince == 0L) guardSince = now
         if (now - guardSince >= 1500) {
             val where = items.firstOrNull { it.norm.contains(g) }?.text?.take(60) ?: ""
             stop("ظهرت شاشة فيها \"$g\" ($where) — وقفت", items)
         }
+        return true
+    }
+
+    private fun keyCount(items: List<Item>): Int? {
+        var best: Item? = null
+        var v = 0
+        for (it in items) {
+            val t = it.text.map { c -> if (c in '٠'..'٩') '0' + (c - '٠') else c }.joinToString("")
+            if (it.rect.top < 700 && Regex("^\\d{1,6}$").matches(t)) {
+                if (best == null || it.rect.top < best.rect.top) {
+                    best = it
+                    v = t.toInt()
+                }
+            }
+        }
+        return if (best == null) null else v
+    }
+
+    private fun startRefill(why: String) {
+        refill = true
+        refillTries++
+        refillStart = SystemClock.uptimeMillis()
+        codeQueue = ArrayList()
+        codesFetched = false
+        curCode = null
+        codeClicked = false
+        codeCounted = false
+        fails = 0
+        gained = 0
+        store.status = "بجمع مفاتيح ($why)..."
+        store.append("🔑 جمع مفاتيح: $why")
+        val ctx = applicationContext
+        Thread {
+            val list = try { CodeApi.fetchFree(ctx) } catch (e: Exception) { ArrayList<String>() }
+            h.post {
+                codeQueue = ArrayList(list)
+                codesFetched = true
+            }
+        }.start()
+    }
+
+    private fun endRefill() {
+        refill = false
+        curCode = null
+        codeClicked = false
+        nextAt = SystemClock.uptimeMillis() + d(1200)
+    }
+
+    private fun findEditable(n: AccessibilityNodeInfo?, depth: Int = 0): AccessibilityNodeInfo? {
+        if (n == null || depth > 40) return null
+        if (n.isEditable) return n
+        for (i in 0 until n.childCount) {
+            val r = findEditable(n.getChild(i), depth + 1)
+            if (r != null) return r
+        }
+        return null
+    }
+
+    private fun typeInto(n: AccessibilityNodeInfo, text: String): Boolean {
+        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = android.os.Bundle()
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    /** Returns true when this tick was used by the key-collection flow. */
+    private fun stepRefill(items: List<Item>, all: String, now: Long): Boolean {
+        if (now - refillStart > 240000) {
+            refill = false
+            stop("جمع المفاتيح خد وقت طويل", items)
+            return true
+        }
+        val k = keyCount(items)
+        val goal = store.keyGoal
+        val verify = items.firstOrNull { it.norm == sVerify }
+
+        // Success screen after a code was accepted.
+        if (all.contains(sSuccess)) {
+            if (!codeCounted) {
+                codeCounted = true
+                gained++
+                val c = curCode
+                store.append("🔑 مفتاح جديد من $c (عندك ${k ?: "?"})")
+                if (c != null) {
+                    val ctx = applicationContext
+                    Thread { try { CodeApi.countUse(ctx, c) } catch (_: Exception) {} }.start()
+                }
+                curCode = null
+                codeClicked = false
+            }
+            if ((k != null && k >= goal) || (codesFetched && codeQueue.isEmpty())) {
+                endRefill() // normal flow clicks "العب مرة أخرى"
+                return false
+            }
+            val more = items.firstOrNull { it.norm.contains(sAddMore) }
+            if (more == null) {
+                unknown(items)
+                return true
+            }
+            clickNode(more.node)
+            nextAt = now + d(1200)
+            return true
+        }
+
+        if (verify != null) {
+            unknownSince = 0L
+            if (curCode != null && codeClicked) {
+                if (now - codeClickAt < 5000) return true
+                // No success screen: Nusuk did not accept this code.
+                fails++
+                store.append("✗ الكود ${curCode} ما اتقبلش")
+                curCode = null
+                codeClicked = false
+                if (fails >= 6) {
+                    refill = false
+                    stop("كذا كود اترفض ورا بعض", items)
+                    return true
+                }
+            }
+            if (k != null && k >= goal) {
+                val tab = items.firstOrNull { it.norm == sPlayTab }
+                endRefill()
+                if (tab != null) clickNode(tab.node)
+                return true
+            }
+            if (curCode == null) {
+                if (!codesFetched) return true
+                val next = if (codeQueue.isEmpty()) null else codeQueue.removeAt(0)
+                if (next == null) {
+                    refill = false
+                    if ((k ?: 0) >= 1) {
+                        val tab = items.firstOrNull { it.norm == sPlayTab }
+                        endRefill()
+                        if (tab != null) clickNode(tab.node)
+                    } else {
+                        stop("مفيش أكواد كفاية في التبادل دلوقتي", items)
+                    }
+                    return true
+                }
+                curCode = next
+                codeClicked = false
+                CodeApi.markTakenAsync(applicationContext, next)
+            }
+            val code = curCode ?: return true
+            if (!codeClicked) {
+                val ed = findEditable(curRoot)
+                if (ed == null) {
+                    refill = false
+                    stop("مش لاقي خانة كتابة الكود في صفحة المفاتيح", items)
+                    return true
+                }
+                typeInto(ed, code)
+                if (verify.node.isEnabled) {
+                    clickNode(verify.node)
+                    codeClicked = true
+                    codeCounted = false
+                    codeClickAt = now
+                    nextAt = now + d(900)
+                } else {
+                    nextAt = now + d(300)
+                }
+            }
+            return true
+        }
+
+        // Anywhere else: go to the keys tab.
+        val tab = items.firstOrNull { it.norm == sKeysTab }
+        if (tab == null) {
+            unknown(items)
+            return true
+        }
+        unknownSince = 0L
+        clickNode(tab.node)
+        nextAt = now + d(1200)
         return true
     }
 
@@ -436,6 +643,8 @@ class BotService : AccessibilityService() {
         unknownSince = 0L
         offSince = 0L
         nextAt = 0L
+        refill = false
+        refillTries = 0
     }
 
     private fun dump(items: List<Item>): String =

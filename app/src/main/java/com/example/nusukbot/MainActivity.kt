@@ -212,6 +212,12 @@ class MainActivity : Activity() {
         val d = tv("انشر كود الدعوة بتاعك وخد كود من حد تاني، وانتوا الاتنين تاخدوا المفتاح.", 13f, MUTED)
         d.setPadding(0, dp(6), 0, dp(4))
         c.addView(d)
+        val auto = Switch(this)
+        auto.text = "جمع المفاتيح تلقائيا لما تخلص"
+        auto.isChecked = store.autoKeys
+        auto.setPadding(0, dp(6), 0, dp(6))
+        auto.setOnCheckedChangeListener { _, on -> store.autoKeys = on }
+        c.addView(auto)
         c.addView(button("افتح قائمة الأكواد", PRIMARY, 0xFFFFFFFF.toInt()) {
             startActivity(Intent(this, CodesActivity::class.java))
         })
