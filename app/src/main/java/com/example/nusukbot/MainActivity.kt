@@ -181,6 +181,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        Diagnostics.init(this)
         window.statusBarColor = PRIMARY_DARK
 
         val page = vbox()
@@ -658,12 +659,7 @@ class MainActivity : Activity() {
     }
 
     private fun share() {
-        val body = "الحالة: ${store.status}\n\n${store.log}" +
-            (if (store.dump.isNotEmpty()) "\n--- شاشة نسك لحظة التوقف ---\n${store.dump}" else "")
-        val i = Intent(Intent.ACTION_SEND)
-        i.type = "text/plain"
-        i.putExtra(Intent.EXTRA_TEXT, body)
-        startActivity(Intent.createChooser(i, "مشاركة التقرير"))
+        Diagnostics.share(this, store)
     }
 
     // ------------------------------------------------------------------ render

@@ -155,6 +155,7 @@ class Store(ctx: Context) {
     val learnedCount: Int get() = learned().size
 
     fun append(line: String) {
-        log = log + line + "\n"
+        val next = log + line + "\n"
+        log = if (next.length > 12000) next.takeLast(12000).substringAfter("\n", next.takeLast(12000)) else next
     }
 }

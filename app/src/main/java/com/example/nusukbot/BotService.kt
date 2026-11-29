@@ -163,6 +163,7 @@ class BotService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         store = Store(this)
+        try { Diagnostics.init(this); Diagnostics.i("SERVICE", "connected, pkg=${store.pkg.ifEmpty { "-" }}") } catch (_: Exception) {}
         // Load the question bank once, up front, so the first question is not delayed.
         try { bank = Bank.load(this) } catch (_: Exception) {}
         h.removeCallbacks(tick)
@@ -848,7 +849,10 @@ class BotService : AccessibilityService() {
 
     private fun unknown(items: List<Item>) {
         val now = SystemClock.uptimeMillis()
-        if (unknownSince == 0L) unknownSince = now
+        if (unknownSince == 0L) {
+            unknownSince = now
+            try { Diagnostics.w("UNKNOWN", "no match for: " + items.joinToString(" | ") { it.text.take(30) }.take(200)) } catch (_: Exception) {}
+        }
         // A navigation tap that led nowhere gets retried at the same coordinates before anything else.
         val w = tapWatch
         if (w != null && now - w.at > w.wait + w.wait / 2) {
@@ -873,6 +877,10 @@ class BotService : AccessibilityService() {
         store.endedAt = System.currentTimeMillis()
         store.status = (if (done) "اكتمل: " else "توقف: ") + reason
         if (items != null) store.dump = dump(items)
+        try {
+            Diagnostics.e("STOP", "reason=$reason count=${store.count} limit=${store.limit}")
+            if (items != null) Diagnostics.screen(dump(items))
+        } catch (_: Exception) {}
         resetTransient()
         Toast.makeText(this, store.status, Toast.LENGTH_LONG).show()
         try {
@@ -990,11 +998,13 @@ class BotService : AccessibilityService() {
             var startX = 0
             var startY = 0
             var moved = false
+            var downTime = 0L
             v.setOnTouchListener { _, e ->
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> {
                         downX = e.rawX; downY = e.rawY
                         startX = lp.x; startY = lp.y
+                        downTime = e.eventTime
                         moved = false
                         true
                     }
@@ -1013,6 +1023,8 @@ class BotService : AccessibilityService() {
                         if (moved) {
                             store.bubbleX = lp.x
                             store.bubbleY = lp.y
+                        } else if (e.eventTime - downTime > 600) {
+                            try { Diagnostics.share(this@BotService, store) } catch (_: Exception) {}
                         } else {
                             onBubbleTap()
                         }
