@@ -64,7 +64,7 @@ object Notifier {
             done -> "بوت نسك — اكتمل"
             else -> "بوت نسك — متوقف"
         }
-        val counter = "${s.count}/${s.limit}  ✗${s.wrong} ؟${s.unsure}"
+        val counter = "${s.count}/${if (s.auto) "∞" else s.limit.toString()}  ✗${s.wrong} ؟${s.unsure}"
         val short = if (running) {
             if (s.lastNote.isEmpty()) counter else counter + "  ·  " + s.lastNote
         } else {

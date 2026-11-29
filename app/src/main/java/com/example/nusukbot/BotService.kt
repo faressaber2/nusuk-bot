@@ -130,6 +130,9 @@ class BotService : AccessibilityService() {
     private var refillGoal = 1
     private var refillStart = 0L
     private var refillTries = 0
+    private var totalRefills = 0
+    private val KEY_BATCH = 50
+    private fun lim(): String = if (store.auto) "∞" else store.limit.toString()
     private var codeQueue = ArrayList<String>()
     private var codesFetched = false
     private var curCode: String? = null
@@ -495,7 +498,7 @@ class BotService : AccessibilityService() {
             if (all.contains(sCorrect)) {
                 store.count = store.count + 1
                 store.lastNote = "✓ " + p.ans.take(22)
-                showPill("✓ صحيحة · ${store.count}/${store.limit}", PILL_OK)
+                showPill("✓ صحيحة · ${store.count}/${lim()}", PILL_OK)
                 try { Notifier.update(this, true) } catch (_: Exception) {}
                 store.wrongStreak = 0
                 store.append("${store.count}) ${p.q}\n   الإجابة: ${p.ans} ✓")
@@ -646,7 +649,9 @@ class BotService : AccessibilityService() {
         visitedKeys = true
         tapWatch = null
         // Keys still needed = questions left to answer; keys already in the balance count toward it.
-        refillGoal = (store.limit - store.count).coerceAtLeast(1)
+        totalRefills++
+        if (totalRefills > 80) { refill = false; stop("جمع المفاتيح اتكرر أكتر من اللازم، وقفت عشان ما يلفش من غير فايدة"); return }
+        refillGoal = if (store.auto) KEY_BATCH else (store.limit - store.count).coerceAtLeast(1)
         refillTries++
         refillStart = SystemClock.uptimeMillis()
         codeQueue = ArrayList()
@@ -673,6 +678,7 @@ class BotService : AccessibilityService() {
 
     private fun endRefill() {
         refill = false
+        if (gained > 0) refillTries = 0
         curCode = null
         codeClicked = false
         nextAt = SystemClock.uptimeMillis() + d(1200)
@@ -775,7 +781,13 @@ class BotService : AccessibilityService() {
                 nextAt = now + d(800 + fails * 400L)
                 if (fails >= 6) {
                     refill = false
-                    stop("كذا كود اترفض ورا بعض", items)
+                    if ((k ?: 0) >= 1) {
+                        val tab = items.firstOrNull { it.norm == sPlayTab || it.norm == sPlayTab2 }
+                        endRefill()
+                        if (tab != null) clickNode(tab.node)
+                    } else {
+                        stop("كذا كود اترفض ورا بعض ومفيش مفاتيح", items)
+                    }
                     return true
                 }
                 return true
@@ -945,6 +957,7 @@ class BotService : AccessibilityService() {
         nextAt = 0L
         refill = false
         refillTries = 0
+        totalRefills = 0
         visitedKeys = false
         tapWatch = null
         latEma = 1.0
@@ -1102,9 +1115,9 @@ class BotService : AccessibilityService() {
         val done = !running && store.status.startsWith("اكتمل")
         val searching = running && store.status.contains("بيدوّر")
         val text = when {
-            running -> "■\n" + store.count + "/" + store.limit + "\n✗" + store.wrong + " ؟" + store.unsure
-            done -> "✓\n" + store.count + "/" + store.limit
-            else -> "▶\n" + store.count + "/" + store.limit
+            running -> "■\n" + store.count + "/" + lim() + "\n✗" + store.wrong + " ؟" + store.unsure
+            done -> "✓\n" + store.count + "/" + lim()
+            else -> "▶\n" + store.count + "/" + lim()
         }
         if (v.text.toString() != text) v.text = text
         (v.background as? GradientDrawable)?.setColor(

@@ -414,8 +414,8 @@ class MainActivity : Activity() {
         limitInput.background = bg(BG, 12, LINE)
         limitInput.setPadding(dp(8), dp(10), dp(8), dp(10))
         limRow.addView(limitInput, lp(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT))
-        for (n in listOf(10, 25, 50, 100)) {
-            val chip = tv(n.toString(), 14f, PRIMARY, true)
+        for (n in listOf(10, 50, 100, 9999)) {
+            val chip = tv(if (n >= 9999) "تلقائي" else n.toString(), 14f, PRIMARY, true)
             chip.gravity = Gravity.CENTER
             chip.textAlignment = View.TEXT_ALIGNMENT_CENTER
             chip.background = ripple(bg(0xFFE6F3EE.toInt(), 12))

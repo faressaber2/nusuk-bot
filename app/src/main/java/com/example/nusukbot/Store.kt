@@ -10,6 +10,9 @@ class Store(ctx: Context) {
         get() = p.getBoolean("autoKeys", true)
         set(v) { p.edit().putBoolean("autoKeys", v).apply() }
 
+    /** Automatic mode: no question limit, keys are topped up in batches until the user stops it. */
+    val auto: Boolean get() = limit >= 9999
+
     var keyGoal: Int
         get() = p.getInt("keyGoal", 5)
         set(v) { p.edit().putInt("keyGoal", v).apply() }
