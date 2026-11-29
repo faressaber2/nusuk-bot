@@ -83,6 +83,7 @@ class BotService : AccessibilityService() {
     private val sDoors = Matcher.norm("اختر الباب")
     private val sSeerah = Matcher.norm("السيرة النبوية")
     private val sStart = Matcher.norm("ابدأ التحدي")
+    private val sStart2 = Matcher.norm("بدء التحدي")
 
     // ---- auto key collection (Nusuk "المفاتيح" tab) ----
     private val sKeysTab = Matcher.norm("المفاتيح")
@@ -237,9 +238,9 @@ class BotService : AccessibilityService() {
                     nextAt = now + d(1800)
                 }
             }
-            items.any { it.norm == sStart } -> {
+            items.any { it.norm == sStart || it.norm == sStart2 } -> {
                 unknownSince = 0L
-                val b = items.first { it.norm == sStart }
+                val b = items.first { it.norm == sStart || it.norm == sStart2 }
                 clickNode(b.node)
                 nextAt = now + d(2200)
             }
