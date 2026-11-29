@@ -184,6 +184,7 @@ class MainActivity : Activity() {
         val body = vbox()
         body.setPadding(dp(16), dp(16), dp(16), dp(24))
         body.addView(buildSetupCard())
+        body.addView(buildCodesCard())
         body.addView(buildTeachCard())
         body.addView(buildControlCard())
         body.addView(buildAdvancedCard())
@@ -195,6 +196,15 @@ class MainActivity : Activity() {
         sv.isFillViewport = true
         sv.addView(page)
         setContentView(sv)
+    }
+
+    private fun buildCodesCard(): View {
+        val c = card()
+        c.addView(tv("تبادل الأكواد", 16f, INK, true))
+        c.addView(button("افتح قائمة الأكواد", PRIMARY, 0xFFFFFFFF.toInt()) {
+            startActivity(Intent(this, CodesActivity::class.java))
+        })
+        return c
     }
 
     private fun buildHeader(): View {
