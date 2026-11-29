@@ -11,12 +11,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -352,6 +355,15 @@ class MainActivity : Activity() {
         limitInput = EditText(this)
         limitInput.inputType = InputType.TYPE_CLASS_NUMBER
         limitInput.setText(store.limit.toString())
+        // Keep the saved limit in sync, so the floating bubble starts with the number shown here.
+        limitInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val n = s?.toString()?.toIntOrNull()
+                if (n != null && n >= 1 && !store.running) store.limit = n
+            }
+        })
         limitInput.textSize = 18f
         limitInput.setTypeface(limitInput.typeface, Typeface.BOLD)
         limitInput.gravity = Gravity.CENTER
@@ -394,6 +406,32 @@ class MainActivity : Activity() {
             seg.addView(s, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         c.addView(seg)
+
+        // floating bubble switch
+        val bubRow = hbox()
+        val bp2 = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bp2.setMargins(0, dp(16), 0, 0)
+        bubRow.layoutParams = bp2
+        val bubTexts = vbox()
+        bubTexts.addView(tv("الدائرة العائمة داخل نسك", 14f, INK, true))
+        bubTexts.addView(tv("تظهر فوق كل التطبيقات (ماعدا هذا التطبيق). اضغطها للبدء أو الإيقاف، واسحبها لتغيّر مكانها.", 12f, MUTED))
+        bubRow.addView(bubTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw = Switch(this)
+        sw.isChecked = store.bubble
+        sw.setOnCheckedChangeListener { _, on -> store.bubble = on }
+        bubRow.addView(sw)
+        c.addView(bubRow)
+
+        val onlyRow = hbox()
+        val op = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        op.setMargins(0, dp(10), 0, 0)
+        onlyRow.layoutParams = op
+        onlyRow.addView(tv("إظهارها داخل نسك فقط", 13.5f, INK), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw2 = Switch(this)
+        sw2.isChecked = store.bubbleOnlyNusuk
+        sw2.setOnCheckedChangeListener { _, on -> store.bubbleOnlyNusuk = on }
+        onlyRow.addView(sw2)
+        c.addView(onlyRow)
 
         // main action
         actionBtn = button("ابدأ الحل", PRIMARY, 0xFFFFFFFF.toInt()) { onAction() }
@@ -459,10 +497,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        store.appVisible = true
         h.post(refresh)
     }
 
     override fun onPause() {
+        store.appVisible = false
         h.removeCallbacks(refresh)
         super.onPause()
     }
@@ -513,16 +553,8 @@ class MainActivity : Activity() {
         var pkg = pkgInput.text.toString().trim()
         if (pkg.isEmpty()) pkg = findNusuk() ?: ""
         store.limit = n
-        store.count = 0
-        store.log = ""
-        store.dump = ""
-        store.unsureQ = ""
-        store.unsureOpts = ""
         store.pkg = pkg
-        store.startedAt = System.currentTimeMillis()
-        store.endedAt = 0L
-        store.status = "شغال..."
-        store.running = true
+        store.begin()
         if (pkg.isNotEmpty()) {
             val li = packageManager.getLaunchIntentForPackage(pkg)
             if (li != null) startActivity(li)

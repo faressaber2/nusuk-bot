@@ -3,13 +3,21 @@ package com.example.nusukbot
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.TextView
 import android.widget.Toast
 
 class Item(
@@ -48,13 +56,17 @@ class BotService : AccessibilityService() {
     private var pending: Pending? = null
 
     // Normalized once (Matcher.norm) so manual spelling differences do not matter.
+    // System permission dialogs are caught by the package check in step(); these are only phrases
+    // that mean payment / login / out-of-keys. Generic words like "صلاحية" are NOT here, because
+    // Nusuk itself shows them on normal screens.
     private val guardWords = listOf(
         "كلمة المرور", "كلمة السر", "رمز التحقق", "تسجيل الدخول",
-        "شراء", "اشتر", "الدفع", "بطاقة", "ريال",
-        "السماح", "صلاحي", "الإذن",
+        "شراء", "اشتر", "الدفع", "بطاقة",
         "نفدت", "لا تملك", "ليس لديك",
-        "password", "payment", "permission", "allow", "otp"
+        "السماح بالوصول", "السماح لتطبيق", "منح الصلاحي", "طلب صلاحي",
+        "password", "payment", "otp"
     ).map { Matcher.norm(it) }
+    private var guardSince = 0L
 
     private val sCheck = Matcher.norm("تحقق من إجابتك")
     private val sHint = Matcher.norm("بمفتاحك")
@@ -73,6 +85,7 @@ class BotService : AccessibilityService() {
             } catch (e: Exception) {
                 stop("خطأ داخلي: ${e.javaClass.simpleName} ${e.message}")
             }
+            try { bubbleTick() } catch (_: Exception) {}
             h.postDelayed(this, period())
         }
     }
@@ -88,19 +101,31 @@ class BotService : AccessibilityService() {
         try { bank = Bank.load(this) } catch (_: Exception) {}
         h.removeCallbacks(tick)
         h.post(tick)
+        try { evalPackage(rootInActiveWindow?.packageName?.toString() ?: "") } catch (_: Exception) {}
     }
 
     /** React to screen changes immediately instead of waiting for the next poll. */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (!::store.isInitialized || !store.running) return
+        if (!::store.isInitialized) return
+        if (event != null && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            evalPackage(event.packageName?.toString() ?: "")
+        }
+        if (!store.running) return
         val now = SystemClock.uptimeMillis()
         if (now - lastStepAt < period() / 2) return
         h.removeCallbacks(tick)
         h.post(tick)
     }
+
     override fun onInterrupt() {}
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        removeBubble()
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        removeBubble()
         h.removeCallbacks(tick)
         super.onDestroy()
     }
@@ -296,14 +321,20 @@ class BotService : AccessibilityService() {
 
     // ------------------------------------------------------------------ safety
 
+    /** True while a sensitive phrase is on screen. Stops only if it stays for 1.5 s (not a flicker). */
     private fun guard(all: String, items: List<Item>): Boolean {
-        for (g in guardWords) {
-            if (g.isNotEmpty() && all.contains(g)) {
-                stop("ظهرت شاشة فيها \"$g\" (دفع/باسورد/صلاحية/رصيد) — وقفت", items)
-                return true
-            }
+        val g = guardWords.firstOrNull { it.isNotEmpty() && all.contains(it) }
+        if (g == null) {
+            guardSince = 0L
+            return false
         }
-        return false
+        val now = SystemClock.uptimeMillis()
+        if (guardSince == 0L) guardSince = now
+        if (now - guardSince >= 1500) {
+            val where = items.firstOrNull { it.norm.contains(g) }?.text?.take(60) ?: ""
+            stop("ظهرت شاشة فيها \"$g\" ($where) — وقفت", items)
+        }
+        return true
     }
 
     private fun unknown(items: List<Item>) {
@@ -330,6 +361,7 @@ class BotService : AccessibilityService() {
     }
 
     private fun resetTransient() {
+        guardSince = 0L
         pending = null
         lastKey = ""
         stable = 0
@@ -342,6 +374,191 @@ class BotService : AccessibilityService() {
         items.take(150).joinToString("\n") {
             "${it.cls} | ${it.text.take(80)} | ${it.rect.flattenToString()} | click=${it.clickable}"
         }
+
+
+    // ------------------------------------------------------------------ floating bubble
+
+    private var bubble: TextView? = null
+    private var bubbleLp: WindowManager.LayoutParams? = null
+    private var lastAppPkg = ""
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
+
+    /** Show the bubble only while Nusuk is on screen. */
+    private fun evalPackage(pkg: String) {
+        if (pkg.isEmpty() || pkg == packageName) return
+        if (pkg.contains("inputmethod") || pkg.contains("keyboard")) return
+        val target = store.pkg
+        val isNusuk = if (target.isNotEmpty()) pkg == target else pkg.contains("nusuk", true)
+        if (isNusuk) lastAppPkg = pkg
+        setBubbleVisible(isNusuk || !store.bubbleOnlyNusuk)
+    }
+
+    private fun setBubbleVisible(show: Boolean) {
+        val want = show && store.bubble && !store.appVisible
+        if (want && bubble == null) addBubble()
+        else if (!want && bubble != null) removeBubble()
+        if (want) updateBubble()
+    }
+
+    private var lastPoll = 0L
+
+    /**
+     * Runs every tick. Also polls the foreground app every ~0.4 s, because leaving Nusuk
+     * (Home, Recents, another app) does not always send a window event we can rely on.
+     */
+    private fun bubbleTick() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastPoll >= 400) {
+            lastPoll = now
+            val pkg = rootInActiveWindow?.packageName?.toString() ?: ""
+            if (pkg.isNotEmpty() && !pkg.contains("inputmethod") && !pkg.contains("keyboard")) {
+                val target = store.pkg
+                val isNusuk = pkg != packageName &&
+                    (if (target.isNotEmpty()) pkg == target else pkg.contains("nusuk", true))
+                if (isNusuk) lastAppPkg = pkg
+                setBubbleVisible(pkg != packageName && (isNusuk || !store.bubbleOnlyNusuk))
+            }
+        }
+        if (bubble != null) {
+            if (store.appVisible || !store.bubble) removeBubble() else updateBubble()
+        }
+    }
+
+    private fun addBubble() {
+        try {
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            val size = dp(58)
+            val v = TextView(this)
+            v.gravity = Gravity.CENTER
+            v.setTextColor(Color.WHITE)
+            v.textSize = 12f
+            v.setTypeface(v.typeface, Typeface.BOLD)
+            v.includeFontPadding = false
+            val bg = GradientDrawable()
+            bg.shape = GradientDrawable.OVAL
+            bg.setColor(0xFF0B6E4F.toInt())
+            bg.setStroke(dp(2), 0xFFE3B341.toInt())
+            v.background = bg
+            v.elevation = dp(6).toFloat()
+
+            val lp = WindowManager.LayoutParams(
+                size, size,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            )
+            lp.gravity = Gravity.TOP or Gravity.START
+            val dm = resources.displayMetrics
+            lp.x = if (store.bubbleX >= 0) store.bubbleX else dm.widthPixels - size - dp(8)
+            lp.y = if (store.bubbleY >= 0) store.bubbleY else dp(240)
+
+            var downX = 0f
+            var downY = 0f
+            var startX = 0
+            var startY = 0
+            var moved = false
+            v.setOnTouchListener { _, e ->
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = e.rawX; downY = e.rawY
+                        startX = lp.x; startY = lp.y
+                        moved = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (e.rawX - downX).toInt()
+                        val dy = (e.rawY - downY).toInt()
+                        if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true
+                        if (moved) {
+                            lp.x = (startX + dx).coerceIn(0, dm.widthPixels - size)
+                            lp.y = (startY + dy).coerceIn(0, dm.heightPixels - size)
+                            try { wm.updateViewLayout(v, lp) } catch (_: Exception) {}
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (moved) {
+                            store.bubbleX = lp.x
+                            store.bubbleY = lp.y
+                        } else {
+                            onBubbleTap()
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+            wm.addView(v, lp)
+            bubble = v
+            bubbleLp = lp
+            updateBubble()
+        } catch (_: Exception) {
+            bubble = null
+            bubbleLp = null
+        }
+    }
+
+    private fun removeBubble() {
+        val v = bubble ?: return
+        try {
+            (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v)
+        } catch (_: Exception) {
+        }
+        bubble = null
+        bubbleLp = null
+    }
+
+    private fun updateBubble() {
+        val v = bubble ?: return
+        val running = store.running
+        val done = !running && store.status.startsWith("اكتمل")
+        val text = (if (running) "■" else "▶") + "\n" + store.count + "/" + store.limit
+        if (v.text.toString() != text) v.text = text
+        (v.background as? GradientDrawable)?.setColor(
+            when {
+                running -> 0xFFD64545.toInt()
+                done -> 0xFF1E9E6A.toInt()
+                else -> 0xFF0B6E4F.toInt()
+            }
+        )
+        v.alpha = if (running) 0.8f else 1f
+    }
+
+    /** Tap on the bubble: stop if running, otherwise resume a stopped run or start a fresh one. */
+    private fun onBubbleTap() {
+        if (store.running) {
+            store.running = false
+            store.endedAt = System.currentTimeMillis()
+            store.status = "توقف: أوقفته بإيدك"
+            resetTransient()
+        } else {
+            if (store.pkg.isEmpty() && lastAppPkg.isNotEmpty()) store.pkg = lastAppPkg
+            val resume = store.count in 1 until store.limit && !store.status.startsWith("اكتمل")
+            if (resume) {
+                store.unsureQ = ""
+                store.unsureOpts = ""
+                store.status = "شغال..."
+                store.endedAt = 0L
+                store.running = true
+            } else {
+                store.begin()
+            }
+            resetTransient()
+        }
+        updateBubble()
+        h.removeCallbacks(tick)
+        h.post(tick)
+    }
+
+    /** While a gesture tap is sent, let touches pass through the bubble so it never blocks the bot. */
+    private fun bubblePassThrough(on: Boolean) {
+        val v = bubble ?: return
+        val lp = bubbleLp ?: return
+        val f = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        lp.flags = if (on) lp.flags or f else lp.flags and f.inv()
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(v, lp) } catch (_: Exception) {}
+    }
 
     // ------------------------------------------------------------------ node helpers
 
@@ -373,6 +590,8 @@ class BotService : AccessibilityService() {
     }
 
     private fun tap(x: Float, y: Float): Boolean {
+        bubblePassThrough(true)
+        h.postDelayed({ bubblePassThrough(false) }, 350)
         val path = Path()
         path.moveTo(x, y)
         val g = GestureDescription.Builder()

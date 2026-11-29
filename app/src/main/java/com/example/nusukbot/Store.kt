@@ -47,6 +47,42 @@ class Store(ctx: Context) {
         get() = p.getLong("endedAt", 0L)
         set(v) { p.edit().putLong("endedAt", v).apply() }
 
+    /** Floating start/stop bubble shown over Nusuk. */
+    var bubble: Boolean
+        get() = p.getBoolean("bubble", true)
+        set(v) { p.edit().putBoolean("bubble", v).apply() }
+
+    /** false = bubble floats over every app (default); true = only over Nusuk. */
+    var bubbleOnlyNusuk: Boolean
+        get() = p.getBoolean("bubbleOnlyNusuk", false)
+        set(v) { p.edit().putBoolean("bubbleOnlyNusuk", v).apply() }
+
+    var bubbleX: Int
+        get() = p.getInt("bubbleX", -1)
+        set(v) { p.edit().putInt("bubbleX", v).apply() }
+
+    var bubbleY: Int
+        get() = p.getInt("bubbleY", -1)
+        set(v) { p.edit().putInt("bubbleY", v).apply() }
+
+    /** True while the control screen is on top (the bubble hides itself then). */
+    var appVisible: Boolean
+        get() = p.getBoolean("appVisible", false)
+        set(v) { p.edit().putBoolean("appVisible", v).apply() }
+
+    /** Fresh run: clears progress and report, keeps the limit. */
+    fun begin() {
+        count = 0
+        log = ""
+        dump = ""
+        unsureQ = ""
+        unsureOpts = ""
+        startedAt = System.currentTimeMillis()
+        endedAt = 0L
+        status = "شغال..."
+        running = true
+    }
+
     /** Multiplier applied to every wait in the bot (smaller = faster). */
     val speedFactor: Double
         get() = when (speed) {
