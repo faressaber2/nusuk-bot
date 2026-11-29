@@ -104,7 +104,7 @@ object Matcher {
     private val stopStem = setOf("نبي", "رسول", "محمد", "صحابي", "اسم", "عام", "سنه", "هجري", "هجره")
     private val numbers = mapOf(
         "2" to "اثن", "3" to "ثلاث", "10" to "عشر", "13" to "ثلاث", "40" to "اربع", "300" to "ثلاثمئه",
-        "اثنان" to "اثن", "اثنين" to "اثن", "ثلاثه" to "ثلاث", "عشره" to "عشر", "عشرون" to "عشر"
+        "مده" to "استمرت", "اثنان" to "اثن", "اثنين" to "اثن", "ثلاثه" to "ثلاث", "عشره" to "عشر", "عشرون" to "عشر"
     )
 
     /** Light Arabic stemmer: drop one prefix (ال/و/ب/ل/ف...) and the plural/dual endings ون/ين/ان/ات. */

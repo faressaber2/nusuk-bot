@@ -171,7 +171,8 @@ class Bank(private val entries: List<Entry>) {
         for (i in 1 until scored.size) {
             val (idx, s) = scored[i]
             if (s < best.second - 0.12) break
-            if (!sameAnswer(idx, best.first)) {
+            // A look-alike question only matters if its (different) answer is actually among the options.
+            if (!sameAnswer(idx, best.first) && chooseOption(idx, opts, ots).second >= 0.6) {
                 return Decision.Unsure("السؤال شبه سؤال تاني بإجابة مختلفة (رقم ${entries[idx].id} و ${entries[best.first].id})")
             }
         }
