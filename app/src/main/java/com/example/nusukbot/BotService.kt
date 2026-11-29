@@ -88,6 +88,7 @@ class BotService : AccessibilityService() {
     // ---- auto key collection (Nusuk "المفاتيح" tab) ----
     private val sKeysTab = Matcher.norm("المفاتيح")
     private val sPlayTab = Matcher.norm("العب")
+    private val sPlayTab2 = Matcher.norm("ابدأ")
     private val sVerify = Matcher.norm("تحقق من الرمز")
     private val sSuccess = Matcher.norm("حصلت على مفتاح جديد")
     private val sAddMore = Matcher.norm("أضف رمزًا جديدًا")
@@ -555,7 +556,7 @@ class BotService : AccessibilityService() {
                 }
             }
             if (k != null && k >= goal) {
-                val tab = items.firstOrNull { it.norm == sPlayTab }
+                val tab = items.firstOrNull { it.norm == sPlayTab || it.norm == sPlayTab2 }
                 endRefill()
                 if (tab != null) clickNode(tab.node)
                 return true
@@ -566,7 +567,7 @@ class BotService : AccessibilityService() {
                 if (next == null) {
                     refill = false
                     if ((k ?: 0) >= 1) {
-                        val tab = items.firstOrNull { it.norm == sPlayTab }
+                        val tab = items.firstOrNull { it.norm == sPlayTab || it.norm == sPlayTab2 }
                         endRefill()
                         if (tab != null) clickNode(tab.node)
                     } else {
