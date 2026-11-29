@@ -78,8 +78,9 @@ class CodesActivity : Activity() {
 
     private fun card(): LinearLayout {
         val c = vbox()
-        c.background = bg(0xFFFFFFFF.toInt(), 18, LINE)
-        c.setPadding(dp(16), dp(16), dp(16), dp(16))
+        c.background = bg(0xFFFFFFFF.toInt(), 24, LINE)
+        c.elevation = dp(3).toFloat()
+        c.setPadding(dp(18), dp(18), dp(18), dp(18))
         val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         p.setMargins(0, 0, 0, dp(12))
         c.layoutParams = p
@@ -91,7 +92,14 @@ class CodesActivity : Activity() {
         b.gravity = Gravity.CENTER
         b.textAlignment = View.TEXT_ALIGNMENT_CENTER
         b.setPadding(dp(16), dp(13), dp(16), dp(13))
-        b.background = bg(fill, 14, if (fill == 0xFFFFFFFF.toInt()) PRIMARY else 0)
+        if (fill == PRIMARY) {
+            val gr = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(PRIMARY_DARK, 0xFF12905F.toInt()))
+            gr.cornerRadius = dp(16).toFloat()
+            b.background = gr
+            b.elevation = dp(2).toFloat()
+        } else {
+            b.background = bg(0xFFFFFFFF.toInt(), 16, PRIMARY)
+        }
         b.isClickable = true
         b.setOnClickListener { onClick() }
         val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -107,7 +115,7 @@ class CodesActivity : Activity() {
         e.setSingleLine()
         e.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         e.setPadding(dp(12), dp(10), dp(12), dp(10))
-        e.background = bg(0xFFF7F9F8.toInt(), 12, LINE)
+        e.background = bg(0xFFF4F7F6.toInt(), 14, LINE)
         val p = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         p.setMargins(0, dp(8), 0, 0)
         e.layoutParams = p
@@ -122,16 +130,27 @@ class CodesActivity : Activity() {
         val page = vbox()
         page.setBackgroundColor(BG)
 
-        val header = tv("تبادل الأكواد", 20f, 0xFFFFFFFF.toInt(), true)
-        header.setBackgroundColor(PRIMARY)
-        header.setPadding(dp(20), dp(22), dp(20), dp(22))
+        val header = vbox()
+        val hg = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(PRIMARY_DARK, PRIMARY))
+        val hr = dp(28).toFloat()
+        hg.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, hr, hr, hr, hr)
+        header.background = hg
+        header.setPadding(dp(22), dp(34), dp(22), dp(28))
+        header.elevation = dp(4).toFloat()
+        val back = tv("→  رجوع", 13f, 0xCCFFFFFF.toInt(), true)
+        back.setPadding(0, 0, 0, dp(10))
+        back.isClickable = true
+        back.setOnClickListener { finish() }
+        header.addView(back)
+        header.addView(tv("🔑  تبادل الأكواد", 26f, 0xFFFFFFFF.toInt(), true))
+        header.addView(tv("انشر كودك وخد كود من حد تاني", 13f, 0xCCFFFFFF.toInt()))
         page.addView(header)
 
         val body = vbox()
         body.setPadding(dp(16), dp(16), dp(16), dp(24))
 
         val mine = card()
-        mine.addView(tv("كودك", 16f, INK, true))
+        mine.addView(tv("📤  كودك", 17f, INK, true))
         mine.addView(tv("اكتب كود الدعوة بتاعك (NG- وبعده 8 حروف أو أرقام) عشان غيرك يستخدمه.", 13f, MUTED))
         myCodeView = tv("", 14f, PRIMARY, true)
         mine.addView(myCodeView)
@@ -143,7 +162,7 @@ class CodesActivity : Activity() {
         body.addView(mine)
 
         val take = card()
-        take.addView(tv("خد كود", 16f, INK, true))
+        take.addView(tv("📥  خد كود", 17f, INK, true))
         take.addView(tv("اضغط وخد كود جاهز، هيتنسخ. ادخله في نسك وانت وصاحبه الاتنين تاخدوا المفتاح.", 13f, MUTED))
         take.addView(button("خد كود جديد", PRIMARY, 0xFFFFFFFF.toInt()) { takeNext() })
         take.addView(button("تحديث القائمة", 0xFFFFFFFF.toInt(), PRIMARY) { reload() })
@@ -153,7 +172,7 @@ class CodesActivity : Activity() {
         body.addView(take)
 
         val all = card()
-        all.addView(tv("كل الأكواد", 16f, INK, true))
+        all.addView(tv("📋  كل الأكواد", 17f, INK, true))
         listBox = vbox()
         all.addView(listBox)
         body.addView(all)
@@ -363,7 +382,11 @@ class CodesActivity : Activity() {
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
             row.layoutDirection = View.LAYOUT_DIRECTION_RTL
-            row.setPadding(0, dp(10), 0, dp(10))
+            row.setPadding(dp(12), dp(12), dp(12), dp(12))
+            row.background = bg(if (it.code == mineCode) 0xFFFFF7E0.toInt() else 0xFFF4F7F6.toInt(), 16)
+            val rp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            rp.setMargins(0, dp(8), 0, 0)
+            row.layoutParams = rp
             val left = vbox()
             left.addView(tv(it.code, 15f, INK, true))
             val tag = when {
@@ -374,18 +397,24 @@ class CodesActivity : Activity() {
             }
             if (tag.isNotEmpty()) left.addView(tv(tag, 12f, MUTED))
             row.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(tv("${it.uses} مرة", 12f, MUTED))
-            val b = tv("انسخ", 13f, PRIMARY, true)
-            b.setPadding(dp(14), dp(8), dp(0), dp(8))
-            row.addView(b)
+            val chip = tv("${it.uses} استخدام", 11.5f, PRIMARY_DARK, true)
+            chip.background = bg(0xFFDDEFE6.toInt(), 12)
+            chip.setPadding(dp(10), dp(4), dp(10), dp(4))
+            row.addView(chip)
+            if (it.code != mineCode) {
+                val b = tv("انسخ", 13f, 0xFFFFFFFF.toInt(), true)
+                b.background = bg(PRIMARY, 12)
+                b.setPadding(dp(14), dp(6), dp(14), dp(6))
+                val bp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                bp.setMargins(dp(8), 0, 0, 0)
+                b.layoutParams = bp
+                row.addView(b)
+            }
             if (it.code != mineCode) {
                 row.isClickable = true
                 row.setOnClickListener { _ -> use(it) }
             }
             listBox.addView(row)
-            val line = View(this)
-            line.setBackgroundColor(LINE)
-            listBox.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
         }
     }
 }

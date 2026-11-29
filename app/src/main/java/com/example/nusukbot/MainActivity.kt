@@ -122,12 +122,12 @@ class MainActivity : Activity() {
 
     private fun card(): LinearLayout {
         val c = vbox()
-        c.background = bg(CARD, 18, LINE)
-        c.setPadding(dp(16), dp(16), dp(16), dp(16))
+        c.background = bg(CARD, 24, LINE)
+        c.setPadding(dp(18), dp(18), dp(18), dp(18))
         val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         p.setMargins(0, 0, 0, dp(12))
         c.layoutParams = p
-        c.elevation = dp(1).toFloat()
+        c.elevation = dp(3).toFloat()
         return c
     }
 
@@ -149,7 +149,14 @@ class MainActivity : Activity() {
         b.gravity = Gravity.CENTER
         b.textAlignment = View.TEXT_ALIGNMENT_CENTER
         b.setPadding(dp(16), dp(14), dp(16), dp(14))
-        b.background = ripple(bg(fill, 14, stroke))
+        if (fill == PRIMARY) {
+            val gr = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(PRIMARY_DARK, 0xFF12905F.toInt()))
+            gr.cornerRadius = dp(16).toFloat()
+            b.background = ripple(gr)
+            b.elevation = dp(2).toFloat()
+        } else {
+            b.background = ripple(bg(fill, 16, stroke))
+        }
         b.isClickable = true
         b.setOnClickListener { onClick() }
         return b
@@ -200,7 +207,11 @@ class MainActivity : Activity() {
 
     private fun buildCodesCard(): View {
         val c = card()
-        c.addView(tv("تبادل الأكواد", 16f, INK, true))
+        c.background = bg(0xFFE8F5EE.toInt(), 24, 0xFFBFE3D0.toInt())
+        c.addView(tv("🔑  تبادل الأكواد", 17f, PRIMARY_DARK, true))
+        val d = tv("انشر كود الدعوة بتاعك وخد كود من حد تاني، وانتوا الاتنين تاخدوا المفتاح.", 13f, MUTED)
+        d.setPadding(0, dp(6), 0, dp(4))
+        c.addView(d)
         c.addView(button("افتح قائمة الأكواد", PRIMARY, 0xFFFFFFFF.toInt()) {
             startActivity(Intent(this, CodesActivity::class.java))
         })
@@ -213,11 +224,12 @@ class MainActivity : Activity() {
         val r = dp(28).toFloat()
         g.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
         header.background = g
-        header.setPadding(dp(20), dp(28), dp(20), dp(24))
+        header.setPadding(dp(22), dp(34), dp(22), dp(30))
+        header.elevation = dp(4).toFloat()
 
         val row = hbox()
         val titles = vbox()
-        titles.addView(tv("بوت تحدي نسك", 24f, 0xFFFFFFFF.toInt(), true))
+        titles.addView(tv("بوت تحدي نسك", 26f, 0xFFFFFFFF.toInt(), true))
         titles.addView(tv("باب السيرة النبوية — حل سريع وآمن", 13f, 0xCCFFFFFF.toInt()))
         row.addView(titles, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
