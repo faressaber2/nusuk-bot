@@ -3,6 +3,11 @@
 
     <!-- Lets the app find the Nusuk launcher entry (Android 11+ package visibility). -->
     <queries>
+        <package android:name="com.nusuk.app" />
+        <package android:name="sa.gov.nusuk.app" />
+        <package android:name="sa.gov.nusuk" />
+        <package android:name="com.nusuk.nusukapp" />
+        <package android:name="com.nusuk" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
