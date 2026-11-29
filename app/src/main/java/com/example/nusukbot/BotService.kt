@@ -1018,7 +1018,7 @@ class BotService : AccessibilityService() {
         val target = store.pkg
         val isNusuk = if (target.isNotEmpty()) pkg == target else pkg.contains("nusuk", true)
         if (isNusuk) lastAppPkg = pkg
-        setBubbleVisible(isNusuk || !store.bubbleOnlyNusuk)
+        setBubbleVisible(isNusuk)
     }
 
     private fun setBubbleVisible(show: Boolean) {
@@ -1044,7 +1044,7 @@ class BotService : AccessibilityService() {
                 val isNusuk = pkg != packageName &&
                     (if (target.isNotEmpty()) pkg == target else pkg.contains("nusuk", true))
                 if (isNusuk) lastAppPkg = pkg
-                setBubbleVisible(pkg != packageName && (isNusuk || !store.bubbleOnlyNusuk))
+                setBubbleVisible(pkg != packageName && isNusuk)
             }
         }
         if (bubble != null) {

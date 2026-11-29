@@ -276,8 +276,21 @@ class MainActivity : Activity() {
                 "إعدادات ← التطبيقات ← بوت تحدي نسك ← ⋮ ← السماح بالإعدادات المقيّدة.",
             13f, MUTED
         )
-        d.setPadding(0, dp(6), 0, dp(12))
+        d.setPadding(0, dp(6), 0, dp(8))
         setupCard.addView(d)
+        val steps = tv(
+            "الخطوات:\n1) اضغط \"فتح معلومات التطبيق\" تحت.\n2) اضغط ⋮ (فوق على اليمين) ← \"السماح بالإعدادات المقيّدة\".\n3) ارجع واضغط \"تفعيل خدمة إمكانية الوصول\" ← بوت تحدي نسك ← شغّله.",
+            13f, INK
+        )
+        steps.setPadding(0, 0, 0, dp(10))
+        setupCard.addView(steps)
+        setupCard.addView(button("فتح معلومات التطبيق", 0xFFFFFFFF.toInt(), PRIMARY, LINE) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            }
+        })
         setupCard.addView(button(Loc.s("تفعيل خدمة إمكانية الوصول"), PRIMARY, 0xFFFFFFFF.toInt()) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
@@ -346,7 +359,12 @@ class MainActivity : Activity() {
         val pkg = store.pkg
         if (pkg.isNotEmpty()) {
             val li = packageManager.getLaunchIntentForPackage(pkg)
-            if (li != null) startActivity(li)
+            if (li != null) {
+                li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                try { startActivity(li) } catch (_: Exception) {
+                    Toast.makeText(this, "ما قدرتش أفتح نسك. افتحه بإيدك.", Toast.LENGTH_LONG).show()
+                }
+            }
         }
         render()
     }
@@ -678,7 +696,9 @@ class MainActivity : Activity() {
             return
         }
         var pkg = pkgInput.text.toString().trim()
+        if (pkg.isEmpty()) pkg = store.pkg
         if (pkg.isEmpty()) pkg = findNusuk() ?: ""
+        if (pkg.isEmpty()) pkg = listOf("com.nusuk.app", "sa.gov.nusuk.app", "sa.gov.nusuk", "com.nusuk.nusukapp", "com.nusuk").firstOrNull { packageManager.getLaunchIntentForPackage(it) != null } ?: ""
         store.limit = n
         store.pkg = pkg
         store.begin()
