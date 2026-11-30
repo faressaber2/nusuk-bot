@@ -81,10 +81,11 @@ object Reinstaller {
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 if (total > 0) params.setSize(total)
                 id = pi.createSession(params)
-                session = pi.openSession(id)
+                val sess = pi.openSession(id)
+                session = sess
                 var done = 0L
                 conn.inputStream.use { input ->
-                    session.openWrite("nusuk-bot.apk", 0, total).use { out ->
+                    sess.openWrite("nusuk-bot.apk", 0, total).use { out ->
                         val buf = ByteArray(64 * 1024)
                         var last = 0L
                         while (true) {
@@ -98,7 +99,7 @@ object Reinstaller {
                                 status = if (total > 0) "جاري التنزيل " + (done * 100 / total) + "%" else "جاري التنزيل..."
                             }
                         }
-                        session.fsync(out)
+                        sess.fsync(out)
                     }
                 }
                 if (done < 100_000L) throw RuntimeException("small")
@@ -107,8 +108,8 @@ object Reinstaller {
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
                 val pend = PendingIntent.getBroadcast(ctx, id, intent, flags)
-                session.commit(pend.intentSender)
-                session.close()
+                sess.commit(pend.intentSender)
+                sess.close()
                 session = null
             } catch (e: Throwable) {
                 try { session?.abandon() } catch (_: Throwable) {}
