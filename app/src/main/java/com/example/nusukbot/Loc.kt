@@ -73,7 +73,23 @@ object Loc {
         "لسه مفيش أكواد. انشر كودك الأول." to "No codes yet. Publish your code first.",
         "كودك" to "Yours",
         "استخدمته" to "Used",
-        "انسخ" to "Copy"
+        "انسخ" to "Copy",
+        "المكتبة" to "Library",
+        "سؤال" to "questions",
+        "الخدمة مفعّلة" to "Service on",
+        "الخدمة متوقفة" to "Service off",
+        "إعداد الجلسة" to "Session setup",
+        "تلقائي" to "Auto",
+        "من" to "of",
+        "الإعدادات" to "Settings",
+        "الإحصائيات" to "Stats",
+        "الأكواد" to "Codes",
+        "شارك التطبيق" to "Share the app",
+        "مساعدة" to "Help",
+        "تبادل الأكواد" to "Code exchange",
+        "انشر كودك" to "Publish your code",
+        "خد كود" to "Take a code",
+        "كل الأكواد" to "All codes"
     )
 
     fun s(ar: String): String = if (en) (map[ar] ?: ar) else ar

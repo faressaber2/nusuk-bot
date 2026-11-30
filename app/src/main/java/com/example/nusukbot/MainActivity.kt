@@ -1,12 +1,10 @@
 package com.example.nusukbot
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,31 +16,22 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.Switch
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 
-/** Control screen: setup check, live progress, speed mode, start/stop and the answers report. */
+/** Control screen: setup guide, live progress ring, session settings, start/stop and the answers report. */
 class MainActivity : Activity() {
 
     private companion object {
-        const val PRIMARY = 0xFF0B6E4F.toInt()
-        const val PRIMARY_DARK = 0xFF064A35.toInt()
-        const val GOLD = 0xFFE3B341.toInt()
-        const val BG = 0xFFF2F5F4.toInt()
-        const val CARD = 0xFFFFFFFF.toInt()
-        const val INK = 0xFF16241F.toInt()
-        const val MUTED = 0xFF6A7A74.toInt()
-        const val LINE = 0xFFE3E9E6.toInt()
-        const val GREEN = 0xFF1E9E6A.toInt()
-        const val RED = 0xFFD64545.toInt()
-        const val AMBER = 0xFFE59A12.toInt()
-        const val GREY = 0xFF9AA7A2.toInt()
+        @Volatile var bankSize = -1
     }
 
     private lateinit var store: Store
+    private lateinit var pal: Ui.Pal
     private val h = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
@@ -54,21 +43,21 @@ class MainActivity : Activity() {
     private lateinit var pill: LinearLayout
     private lateinit var pillDot: View
     private lateinit var pillText: TextView
-    private lateinit var setupCard: LinearLayout
+    private lateinit var headerSub: TextView
+    private lateinit var fixCard: LinearLayout
+    private lateinit var fixBtn: TextView
     private lateinit var fixStatus: TextView
+    private lateinit var setupCard: LinearLayout
     private lateinit var teachCard: LinearLayout
     private var shownTeach: String? = null
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
-    private lateinit var barFill: View
-    private lateinit var barRest: View
-    private lateinit var statSolved: TextView
+    private lateinit var ring: RingView
+    private lateinit var ringCount: TextView
+    private lateinit var ringGoal: TextView
     private lateinit var statTime: TextView
     private lateinit var statAvg: TextView
     private lateinit var limitInput: EditText
-    private lateinit var pkgInput: EditText
-    private lateinit var keyInput: EditText
-    private lateinit var modelInput: EditText
     private lateinit var actionBtn: TextView
     private lateinit var logList: LinearLayout
     private lateinit var emptyView: TextView
@@ -76,106 +65,8 @@ class MainActivity : Activity() {
 
     private var shownLog: String? = null
     private var shownSpeed = -1
-    private var shownFill = -1f
-    private var shownRest = -1f
-
-    // ------------------------------------------------------------------ UI helpers
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
-
-    private fun bg(color: Int, radius: Int, stroke: Int = 0): GradientDrawable {
-        val g = GradientDrawable()
-        g.setColor(color)
-        g.cornerRadius = dp(radius).toFloat()
-        if (stroke != 0) g.setStroke(dp(1), stroke)
-        return g
-    }
-
-    private fun ripple(base: GradientDrawable, rippleColor: Int = 0x33000000): RippleDrawable =
-        RippleDrawable(ColorStateList.valueOf(rippleColor), base, null)
-
-    private fun tv(text: String, size: Float, color: Int = INK, bold: Boolean = false): TextView {
-        val v = TextView(this)
-        v.text = text
-        v.textSize = size
-        v.setTextColor(color)
-        v.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        if (bold) v.setTypeface(v.typeface, Typeface.BOLD)
-        return v
-    }
-
-    private fun lp(w: Int, hh: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, hh, weight)
-
-    private fun vbox(): LinearLayout {
-        val l = LinearLayout(this)
-        l.orientation = LinearLayout.VERTICAL
-        l.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        return l
-    }
-
-    private fun hbox(): LinearLayout {
-        val l = LinearLayout(this)
-        l.orientation = LinearLayout.HORIZONTAL
-        l.gravity = Gravity.CENTER_VERTICAL
-        l.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        return l
-    }
-
-    private fun card(): LinearLayout {
-        val c = vbox()
-        c.background = bg(CARD, 24, LINE)
-        c.setPadding(dp(18), dp(18), dp(18), dp(18))
-        val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.setMargins(0, 0, 0, dp(12))
-        c.layoutParams = p
-        c.elevation = dp(3).toFloat()
-        return c
-    }
-
-    private fun dot(color: Int, size: Int = 10): View {
-        val v = View(this)
-        v.background = bg(color, size)
-        val p = lp(dp(size), dp(size))
-        p.setMargins(dp(8), 0, dp(8), 0)
-        v.layoutParams = p
-        return v
-    }
-
-    private fun setDot(v: View, color: Int) {
-        (v.background as GradientDrawable).setColor(color)
-    }
-
-    private fun button(text: String, fill: Int, textColor: Int, stroke: Int = 0, onClick: () -> Unit): TextView {
-        val b = tv(text, 15f, textColor, true)
-        b.gravity = Gravity.CENTER
-        b.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        b.setPadding(dp(16), dp(14), dp(16), dp(14))
-        if (fill == PRIMARY) {
-            val gr = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(PRIMARY_DARK, 0xFF12905F.toInt()))
-            gr.cornerRadius = dp(16).toFloat()
-            b.background = ripple(gr)
-            b.elevation = dp(2).toFloat()
-        } else {
-            b.background = ripple(bg(fill, 16, stroke))
-        }
-        b.isClickable = true
-        b.setOnClickListener { onClick() }
-        return b
-    }
-
-    private fun statTile(title: String): Pair<LinearLayout, TextView> {
-        val t = vbox()
-        t.gravity = Gravity.CENTER
-        t.background = bg(BG, 14)
-        t.setPadding(dp(8), dp(12), dp(8), dp(12))
-        val value = tv("—", 18f, INK, true)
-        value.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        val cap = tv(title, 11.5f, MUTED)
-        cap.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        t.addView(value)
-        t.addView(cap)
-        return Pair(t, value)
-    }
+    private var shownProgress = -1f
+    private var dotPulse: ValueAnimator? = null
 
     // ------------------------------------------------------------------ build
 
@@ -183,129 +74,242 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         Loc.load(this)
+        pal = Ui.pal(this)
         try { checkForUpdate() } catch (_: Exception) {}
         try { welcomeOnce() } catch (_: Exception) {}
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 33)
         }
         Diagnostics.init(this)
-        window.statusBarColor = PRIMARY_DARK
+        Ui.bars(this, pal)
+        loadBankSize()
 
-        val page = vbox()
-        page.setBackgroundColor(BG)
-
+        val page = Ui.vbox(this)
+        page.setBackgroundColor(pal.bg)
         page.addView(buildHeader())
 
-        val body = vbox()
-        body.setPadding(dp(16), dp(16), dp(16), dp(24))
+        val body = Ui.vbox(this)
+        body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 26))
+        body.addView(buildFixCard())
         body.addView(buildSetupCard())
-        body.addView(buildControlCard())
+        body.addView(buildHeroCard())
+        body.addView(buildSessionCard())
         body.addView(buildTeachCard())
         body.addView(buildReportCard())
-        body.addView(buildSettingsLink())
+        body.addView(buildQuickRow())
         page.addView(body)
 
         val sv = ScrollView(this)
-        sv.setBackgroundColor(BG)
+        sv.setBackgroundColor(pal.bg)
         sv.isFillViewport = true
         sv.addView(page)
         setContentView(sv)
+
+        sv.post { Ui.staggerIn(body) }
     }
 
-    private fun buildSettingsLink(): View {
-        val c = card()
-        c.addView(button("⚙️  الإعدادات", 0xFFFFFFFF.toInt(), PRIMARY, LINE) {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        })
-        return c
+    /** Question-library size, loaded once off the main thread, shown in the header. */
+    private fun loadBankSize() {
+        if (bankSize > 0) return
+        Thread {
+            try {
+                val txt = assets.open("questions.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                bankSize = JSONArray(txt).length()
+                runOnUiThread { updateHeaderSub() }
+            } catch (_: Exception) {}
+        }.start()
     }
 
-    private fun buildCodesCard(): View {
-        val c = card()
-        c.background = bg(0xFFE8F5EE.toInt(), 24, 0xFFBFE3D0.toInt())
-        c.addView(tv(Loc.s("🔑  تبادل الأكواد"), 17f, PRIMARY_DARK, true))
-        val d = tv(Loc.s("انشر كود الدعوة بتاعك وخد كود من حد تاني، وانتوا الاتنين تاخدوا المفتاح."), 13f, MUTED)
-        d.setPadding(0, dp(6), 0, dp(4))
-        c.addView(d)
-        val auto = Switch(this)
-        auto.text = Loc.s("جمع المفاتيح تلقائيا لما تخلص")
-        auto.isChecked = store.autoKeys
-        auto.setPadding(0, dp(6), 0, dp(6))
-        auto.setOnCheckedChangeListener { _, on -> store.autoKeys = on }
-        c.addView(auto)
-        c.addView(button(Loc.s("افتح قائمة الأكواد"), PRIMARY, 0xFFFFFFFF.toInt()) {
-            startActivity(Intent(this, CodesActivity::class.java))
-        })
-        return c
+    private fun updateHeaderSub() {
+        headerSub.text = if (bankSize > 0)
+            Loc.s("باب السيرة النبوية — حل سريع وآمن") + " · " + Loc.s("المكتبة") + " $bankSize " + Loc.s("سؤال")
+        else
+            Loc.s("باب السيرة النبوية — حل سريع وآمن")
     }
 
     private fun buildHeader(): View {
-        val header = vbox()
-        val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(PRIMARY_DARK, PRIMARY))
-        val r = dp(28).toFloat()
-        g.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
-        header.background = g
-        header.setPadding(dp(22), dp(34), dp(22), dp(30))
-        header.elevation = dp(4).toFloat()
+        val (frame, content) = Ui.header(this, pal)
 
-        val row = hbox()
-        val titles = vbox()
-        titles.addView(tv(Loc.s("بوت تحدي نسك"), 26f, 0xFFFFFFFF.toInt(), true))
-        titles.addView(tv(Loc.s("باب السيرة النبوية — حل سريع وآمن"), 13f, 0xCCFFFFFF.toInt()))
-        row.addView(titles, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val row = Ui.hbox(this)
+        val titles = Ui.vbox(this)
+        titles.addView(Ui.tv(this, Loc.s("بوت تحدي نسك"), 27f, 0xFFFFFFFF.toInt(), true))
+        headerSub = Ui.tv(this, Loc.s("باب السيرة النبوية — حل سريع وآمن"), 12.5f, 0xCCFFFFFF.toInt())
+        headerSub.setPadding(0, Ui.dp(this, 4), 0, 0)
+        titles.addView(headerSub)
+        updateHeaderSub()
+        row.addView(titles, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        pill = hbox()
-        pill.background = ripple(bg(0x26FFFFFF, 20), 0x33FFFFFF)
-        pill.setPadding(dp(6), dp(8), dp(12), dp(8))
+        pill = Ui.hbox(this)
+        pill.background = Ui.ripple(Ui.bg(this, 0x26FFFFFF, 20), 0x33FFFFFF)
+        pill.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
         pill.isClickable = true
         pill.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        pillDot = dot(GREY)
-        pillText = tv("", 12.5f, 0xFFFFFFFF.toInt(), true)
+        pillDot = Ui.dot(this, pal.grey)
+        pillText = Ui.tv(this, "", 12f, 0xFFFFFFFF.toInt(), true)
         pill.addView(pillDot)
         pill.addView(pillText)
         row.addView(pill)
-        header.addView(row)
-        return header
+        content.addView(row)
+        return frame
+    }
+
+    /** Fix-restriction card: the first thing on the first screen, per the user's order. */
+    private fun buildFixCard(): View {
+        fixCard = Ui.vbox(this)
+        val g = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFFD9A52B.toInt(), 0xFFB9890F.toInt())
+        )
+        g.cornerRadius = Ui.dp(this, 22).toFloat()
+        fixCard.background = g
+        fixCard.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18))
+        val p = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        p.setMargins(0, 0, 0, Ui.dp(this, 14))
+        fixCard.layoutParams = p
+        fixCard.elevation = Ui.dp(this, 3).toFloat()
+
+        val title = Ui.tv(this, "الزر الرمادي؟", 17f, 0xFFFFFFFF.toInt(), true)
+        Ui.iconOn(title, this, R.drawable.ic_shield, 0xFFFFFFFF.toInt(), 8)
+        fixCard.addView(title)
+        val sub = Ui.tv(this, Reinstaller.SUBTITLE, 12.5f, 0xEFFFFFFF.toInt())
+        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12))
+        fixCard.addView(sub)
+
+        fixBtn = Ui.tv(this, Reinstaller.LABEL, 15.5f, 0xFF6D4C05.toInt(), true)
+        fixBtn.gravity = Gravity.CENTER
+        fixBtn.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        fixBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14))
+        fixBtn.background = Ui.ripple(Ui.bg(this, 0xFFFFFFFF.toInt(), 16), 0x33000000)
+        fixBtn.isClickable = true
+        Ui.pressFX(fixBtn)
+        fixBtn.setOnClickListener { Reinstaller.fix(this) }
+        fixCard.addView(fixBtn)
+
+        fixStatus = Ui.tv(this, "", 12f, 0xFFFFFFFF.toInt())
+        fixStatus.setPadding(0, Ui.dp(this, 10), 0, 0)
+        fixCard.addView(fixStatus)
+        return fixCard
     }
 
     private fun buildSetupCard(): View {
-        setupCard = card()
-        setupCard.background = bg(0xFFFFF7E0.toInt(), 18, 0xFFF1D98A.toInt())
-        setupCard.addView(button(Reinstaller.LABEL, PRIMARY, 0xFFFFFFFF.toInt()) {
-            Reinstaller.fix(this)
-        })
-        fixStatus = tv(Reinstaller.SUBTITLE, 12f, INK, false)
-        setupCard.addView(fixStatus)
-        setupCard.addView(tv(Loc.s("خطوة واحدة قبل البدء"), 16f, INK, true))
-        val d = tv(
-            "فعّل خدمة إمكانية الوصول ليتمكن البوت من قراءة شاشة نسك. على أندرويد 13+ لو الزر رمادي: " +
-                "إعدادات ← التطبيقات ← بوت تحدي نسك ← ⋮ ← السماح بالإعدادات المقيّدة.",
-            13f, MUTED
+        setupCard = Ui.card(this, pal)
+        setupCard.background = Ui.bg(this, pal.goldSoft, 22, Ui.withAlpha(pal.gold, 0x55))
+        setupCard.addView(Ui.sectionTitle(this, pal, Loc.s("خطوة واحدة قبل البدء")))
+        setupCard.addView(
+            Ui.sectionHint(
+                this, pal,
+                "فعّل خدمة إمكانية الوصول ليتمكن البوت من قراءة شاشة نسك. على أندرويد 13+ لو الزر رمادي: " +
+                    "إعدادات ← التطبيقات ← بوت تحدي نسك ← ⋮ ← السماح بالإعدادات المقيّدة."
+            )
         )
-        d.setPadding(0, dp(6), 0, dp(8))
-        setupCard.addView(d)
-        val steps = tv(
-            "الخطوات:\n1) اضغط \"فتح معلومات التطبيق\" تحت.\n2) اضغط ⋮ (فوق على اليمين) ← \"السماح بالإعدادات المقيّدة\".\n3) ارجع واضغط \"تفعيل خدمة إمكانية الوصول\" ← بوت تحدي نسك ← شغّله.",
-            13f, INK
+        val stepTexts = listOf(
+            "اضغط \"فتح معلومات التطبيق\" تحت.",
+            "اضغط ⋮ (فوق على اليمين) ← \"السماح بالإعدادات المقيّدة\".",
+            "ارجع واضغط \"تفعيل خدمة إمكانية الوصول\" ← بوت تحدي نسك ← شغّله."
         )
-        steps.setPadding(0, 0, 0, dp(10))
-        setupCard.addView(steps)
-        setupCard.addView(button("فتح معلومات التطبيق", 0xFFFFFFFF.toInt(), PRIMARY, LINE) {
+        for ((i, s) in stepTexts.withIndex()) {
+            val row = Ui.hbox(this)
+            row.gravity = Gravity.TOP
+            val badge = Ui.tv(this, (i + 1).toString(), 13f, 0xFFFFFFFF.toInt(), true)
+            badge.gravity = Gravity.CENTER
+            badge.textAlignment = View.TEXT_ALIGNMENT_CENTER
+            badge.background = Ui.bg(this, pal.gold, 999)
+            val bp = Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24))
+            bp.setMargins(0, 0, Ui.dp(this, 10), 0)
+            row.addView(badge, bp)
+            val st = Ui.tv(this, s, 13f, pal.ink)
+            row.addView(st, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val rp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            rp.setMargins(0, Ui.dp(this, 6), 0, 0)
+            row.layoutParams = rp
+            setupCard.addView(row)
+        }
+        val spacer = View(this)
+        spacer.layoutParams = Ui.lp(1, Ui.dp(this, 12))
+        setupCard.addView(spacer)
+        setupCard.addView(Ui.outlineButton(this, pal, "فتح معلومات التطبيق") {
             try {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
             } catch (_: Exception) {
                 startActivity(Intent(Settings.ACTION_SETTINGS))
             }
         })
-        setupCard.addView(button(Loc.s("تفعيل خدمة إمكانية الوصول"), PRIMARY, 0xFFFFFFFF.toInt()) {
+        val primary = Ui.primaryButton(this, pal, Loc.s("تفعيل خدمة إمكانية الوصول"), R.drawable.ic_check) {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
+        }
+        val pp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        pp.setMargins(0, Ui.dp(this, 8), 0, 0)
+        primary.layoutParams = pp
+        setupCard.addView(primary)
         return setupCard
     }
 
+    private fun buildHeroCard(): View {
+        val c = Ui.card(this, pal)
+        val row = Ui.hbox(this)
+
+        // progress ring with the count inside
+        val ringFrame = FrameLayout(this)
+        val size = Ui.dp(this, 118)
+        ring = RingView(this)
+        ring.trackColor = pal.soft
+        ring.progressColor = pal.primary
+        ringFrame.addView(ring, FrameLayout.LayoutParams(size, size))
+        val center = Ui.vbox(this)
+        center.gravity = Gravity.CENTER
+        ringCount = Ui.tv(this, "0", 24f, pal.ink, true)
+        ringCount.gravity = Gravity.CENTER
+        ringCount.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        ringGoal = Ui.tv(this, "", 11f, pal.muted)
+        ringGoal.gravity = Gravity.CENTER
+        ringGoal.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        center.addView(ringCount)
+        center.addView(ringGoal)
+        ringFrame.addView(center, FrameLayout.LayoutParams(size, size))
+        row.addView(ringFrame)
+
+        // status + mini stats
+        val info = Ui.vbox(this)
+        info.setPadding(Ui.dp(this, 18), 0, 0, 0)
+        val st = Ui.hbox(this)
+        statusDot = Ui.dot(this, pal.grey, 12)
+        statusText = Ui.tv(this, Loc.s("جاهز"), 16f, pal.ink, true)
+        st.addView(statusDot)
+        st.addView(statusText, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        info.addView(st)
+
+        val minis = Ui.hbox(this)
+        minis.setPadding(0, Ui.dp(this, 12), 0, 0)
+        val (m1, v1) = miniStat(Loc.s("الزمن"))
+        val (m2, v2) = miniStat(Loc.s("متوسط السؤال"))
+        statTime = v1; statAvg = v2
+        minis.addView(m1, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val gap = View(this)
+        minis.addView(gap, Ui.lp(Ui.dp(this, 8), 1))
+        minis.addView(m2, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        info.addView(minis)
+        row.addView(info, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        c.addView(row)
+        return c
+    }
+
+    private fun miniStat(title: String): Pair<LinearLayout, TextView> {
+        val t = Ui.vbox(this)
+        t.gravity = Gravity.CENTER
+        t.background = Ui.bg(this, pal.soft, 14)
+        t.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10))
+        val value = Ui.tv(this, "—", 15f, pal.ink, true)
+        value.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        val cap = Ui.tv(this, title, 10.5f, pal.muted)
+        cap.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        t.addView(value)
+        t.addView(cap)
+        return Pair(t, value)
+    }
+
     private fun buildTeachCard(): View {
-        teachCard = card()
-        teachCard.background = bg(0xFFFFF1E0.toInt(), 18, 0xFFF3C987.toInt())
+        teachCard = Ui.card(this, pal)
+        teachCard.background = Ui.bg(this, pal.amberSoft, 22, Ui.withAlpha(pal.amber, 0x55))
         teachCard.visibility = View.GONE
         return teachCard
     }
@@ -324,26 +328,26 @@ class MainActivity : Activity() {
             return
         }
         teachCard.visibility = View.VISIBLE
-        teachCard.addView(tv(Loc.s("علّمني الإجابة الصحيحة"), 16f, INK, true))
-        val qv = tv(q, 14f, INK)
-        qv.setPadding(0, dp(6), 0, dp(4))
+        teachCard.addView(Ui.sectionTitle(this, pal, Loc.s("علّمني الإجابة الصحيحة")))
+        val qv = Ui.tv(this, q, 14.5f, pal.ink)
+        qv.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 4))
         teachCard.addView(qv)
-        val hint = tv(Loc.s("اضغط الإجابة الصحيحة وهحفظها وأكمل فورًا."), 12f, MUTED)
-        hint.setPadding(0, 0, 0, dp(6))
+        val hint = Ui.tv(this, Loc.s("اضغط الإجابة الصحيحة وهحفظها وأكمل فورًا."), 12.5f, pal.muted)
+        hint.setPadding(0, 0, 0, Ui.dp(this, 8))
         teachCard.addView(hint)
         for (o in opts.split('\u0001')) {
             if (o.isBlank()) continue
-            val b = button(o, CARD, INK, 0xFFE3C48A.toInt()) { teach(q, o) }
+            val b = Ui.outlineButton(this, pal, o) { teach(q, o) }
             b.setTypeface(b.typeface, Typeface.NORMAL)
-            val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            p.setMargins(0, dp(6), 0, 0)
+            val p = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            p.setMargins(0, Ui.dp(this, 8), 0, 0)
             b.layoutParams = p
             teachCard.addView(b)
         }
-        val skip = tv(Loc.s("تخطي"), 13f, MUTED, true)
+        val skip = Ui.tv(this, Loc.s("تخطي"), 13.5f, pal.muted, true)
         skip.gravity = Gravity.CENTER
         skip.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        skip.setPadding(0, dp(12), 0, 0)
+        skip.setPadding(0, Ui.dp(this, 14), 0, 0)
         skip.isClickable = true
         skip.setOnClickListener {
             store.unsureQ = ""
@@ -375,58 +379,22 @@ class MainActivity : Activity() {
         render()
     }
 
-    private fun buildControlCard(): View {
-        val c = card()
+    private fun buildSessionCard(): View {
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, Loc.s("إعداد الجلسة")))
 
-        // status line
-        val st = hbox()
-        statusDot = dot(GREY, 12)
-        statusText = tv(Loc.s("جاهز"), 16f, INK, true)
-        st.addView(statusDot)
-        st.addView(statusText, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        c.addView(st)
-
-        // progress bar
-        val bar = LinearLayout(this)
-        bar.orientation = LinearLayout.HORIZONTAL
-        bar.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        bar.background = bg(LINE, 6)
-        val bp = lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(10))
-        bp.setMargins(0, dp(12), 0, dp(14))
-        bar.layoutParams = bp
-        barFill = View(this)
-        barFill.background = bg(GREEN, 6)
-        barRest = View(this)
-        bar.addView(barFill, lp(0, ViewGroup.LayoutParams.MATCH_PARENT, 0f))
-        bar.addView(barRest, lp(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-        c.addView(bar)
-
-        // stats
-        val stats = hbox()
-        val (t1, v1) = statTile(Loc.s("تم حلها"))
-        val (t2, v2) = statTile(Loc.s("الزمن"))
-        val (t3, v3) = statTile(Loc.s("متوسط السؤال"))
-        statSolved = v1; statTime = v2; statAvg = v3
-        val m = dp(4)
-        for (t in listOf(t1, t2, t3)) {
-            val p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            p.setMargins(m, 0, m, 0)
-            stats.addView(t, p)
-        }
-        c.addView(stats)
-
-        // limit
-        val l1 = tv(Loc.s("عدد الأسئلة"), 13.5f, MUTED, true)
-        l1.setPadding(0, dp(16), 0, dp(6))
+        // question limit
+        val l1 = Ui.tv(this, Loc.s("عدد الأسئلة"), 13f, pal.muted, true)
+        l1.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 8))
         c.addView(l1)
-        val limRow = hbox()
-        limitInput = EditText(this)
+        val limRow = Ui.hbox(this)
+        limitInput = Ui.field(this, pal)
         limitInput.inputType = InputType.TYPE_CLASS_NUMBER
         limitInput.setText(store.limit.toString())
         // Keep the saved limit in sync, so the floating bubble starts with the number shown here.
         limitInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            override fun beforeTextChanged(s: CharSequence?, st: Int, c2: Int, a: Int) {}
+            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c2: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 val n = s?.toString()?.toIntOrNull()
                 if (n != null && n >= 1 && !store.running) store.limit = n
@@ -435,205 +403,110 @@ class MainActivity : Activity() {
         limitInput.textSize = 18f
         limitInput.setTypeface(limitInput.typeface, Typeface.BOLD)
         limitInput.gravity = Gravity.CENTER
-        limitInput.background = bg(BG, 12, LINE)
-        limitInput.setPadding(dp(8), dp(10), dp(8), dp(10))
-        limRow.addView(limitInput, lp(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT))
+        limRow.addView(limitInput, Ui.lp(Ui.dp(this, 84), ViewGroup.LayoutParams.WRAP_CONTENT))
         for (n in listOf(10, 50, 100, 9999)) {
-            val chip = tv(if (n >= 9999) "تلقائي" else n.toString(), 14f, PRIMARY, true)
-            chip.gravity = Gravity.CENTER
-            chip.textAlignment = View.TEXT_ALIGNMENT_CENTER
-            chip.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
-            chip.setPadding(0, dp(11), 0, dp(11))
-            chip.isClickable = true
-            chip.setOnClickListener { limitInput.setText(n.toString()) }
-            val p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            p.setMargins(dp(6), 0, 0, 0)
+            val chip = Ui.chip(this, pal, if (n >= 9999) Loc.s("تلقائي") else n.toString()) { limitInput.setText(n.toString()) }
+            val p = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            p.setMargins(Ui.dp(this, 8), 0, 0, 0)
             limRow.addView(chip, p)
         }
         c.addView(limRow)
 
         // speed
-        val l2 = tv(Loc.s("السرعة"), 13.5f, MUTED, true)
-        l2.setPadding(0, dp(16), 0, dp(6))
-        val seg = hbox()
-        seg.background = bg(BG, 14, LINE)
-        seg.setPadding(dp(4), dp(4), dp(4), dp(4))
+        val l2 = Ui.tv(this, Loc.s("السرعة"), 13f, pal.muted, true)
+        l2.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 8))
+        c.addView(l2)
+        val seg = Ui.hbox(this)
+        seg.background = Ui.bg(this, pal.soft, 16, pal.line)
+        seg.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4))
         val names = listOf("عادي", "سريع", "فائق ⚡")
         for ((i, name) in names.withIndex()) {
-            val s = tv(name, 14f, MUTED, true)
+            val s = Ui.tv(this, name, 14f, pal.muted, true)
             s.gravity = Gravity.CENTER
             s.textAlignment = View.TEXT_ALIGNMENT_CENTER
-            s.setPadding(0, dp(10), 0, dp(10))
+            s.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10))
             s.isClickable = true
             s.setOnClickListener {
                 store.speed = i
                 applySpeed()
             }
             speedViews.add(s)
-            seg.addView(s, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            seg.addView(s, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-
-        // floating bubble switch
-        val bubRow = hbox()
-        val bp2 = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        bp2.setMargins(0, dp(16), 0, 0)
-        bubRow.layoutParams = bp2
-        val bubTexts = vbox()
-        bubTexts.addView(tv(Loc.s("الدائرة العائمة داخل نسك"), 14f, INK, true))
-        bubTexts.addView(tv(Loc.s("تظهر فوق كل التطبيقات (ماعدا هذا التطبيق). اضغطها للبدء أو الإيقاف، واسحبها لتغيّر مكانها."), 12f, MUTED))
-        bubRow.addView(bubTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sw = Switch(this)
-        sw.isChecked = store.bubble
-        sw.setOnCheckedChangeListener { _, on -> store.bubble = on }
-        bubRow.addView(sw)
-
-        val onlyRow = hbox()
-        val op = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        op.setMargins(0, dp(10), 0, 0)
-        onlyRow.layoutParams = op
-        onlyRow.addView(tv(Loc.s("إظهارها داخل نسك فقط"), 13.5f, INK), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sw2 = Switch(this)
-        sw2.isChecked = store.bubbleOnlyNusuk
-        sw2.setOnCheckedChangeListener { _, on -> store.bubbleOnlyNusuk = on }
-        onlyRow.addView(sw2)
-
-        // smart guess switch
-        val gRow = hbox()
-        val gp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        gp.setMargins(0, dp(10), 0, 0)
-        gRow.layoutParams = gp
-        val gTexts = vbox()
-        gTexts.addView(tv(Loc.s("تخمين ذكي بدل التوقف"), 14f, INK, true))
-        gTexts.addView(tv(Loc.s("لو سؤالين متشابهين أو خيارين متقاربين يختار الأرجح ويكمل."), 12f, MUTED))
-        gRow.addView(gTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sw3 = Switch(this)
-        sw3.isChecked = store.guess
-        sw3.setOnCheckedChangeListener { _, on -> store.guess = on }
-        gRow.addView(sw3)
-
-        // online search switch
-        val wRow = hbox()
-        val wp = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        wp.setMargins(0, dp(10), 0, 0)
-        wRow.layoutParams = wp
-        val wTexts = vbox()
-        wTexts.addView(tv(Loc.s("البحث في النت"), 14f, INK, true))
-        wTexts.addView(tv(Loc.s("لو السؤال مش في المكتبة يدوّر عليه في ويكيبيديا ويحفظ الإجابة لو طلعت صح."), 12f, MUTED))
-        wRow.addView(wTexts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sw4 = Switch(this)
-        sw4.isChecked = store.web
-        sw4.setOnCheckedChangeListener { _, on -> store.web = on }
-        wRow.addView(sw4)
+        c.addView(seg)
 
         // main action
-        actionBtn = button(Loc.s("ابدأ الحل"), PRIMARY, 0xFFFFFFFF.toInt()) { onAction() }
+        actionBtn = Ui.primaryButton(this, pal, Loc.s("ابدأ الحل"), R.drawable.ic_play) { onAction() }
         actionBtn.textSize = 17f
-        actionBtn.setPadding(dp(16), dp(16), dp(16), dp(16))
-        val ap = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        ap.setMargins(0, dp(18), 0, 0)
+        actionBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 17), Ui.dp(this, 16), Ui.dp(this, 17))
+        val ap = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ap.setMargins(0, Ui.dp(this, 18), 0, 0)
         actionBtn.layoutParams = ap
         c.addView(actionBtn)
 
-        val note = tv(Loc.s("يقف فورًا لو مش متأكد من الإجابة، أو ظهر دفع/باسورد/صلاحية، أو عند الحد اللي حددته."), 11.5f, MUTED)
-        note.setPadding(0, dp(10), 0, 0)
-        c.addView(note)
-        return c
-    }
-
-    private fun buildAdvancedCard(): View {
-        val c = card()
-        val head = tv(Loc.s("إعدادات متقدمة ▾"), 14f, MUTED, true)
-        head.isClickable = true
-        c.addView(head)
-        val box = vbox()
-        box.visibility = View.GONE
-        val cap = tv(Loc.s("اسم حزمة نسك (اتركه فاضي ليتحدد تلقائيًا)"), 12.5f, MUTED)
-        cap.setPadding(0, dp(10), 0, dp(6))
-        box.addView(cap)
-        pkgInput = EditText(this)
-        pkgInput.setText(store.pkg)
-        pkgInput.textSize = 14f
-        pkgInput.background = bg(BG, 12, LINE)
-        pkgInput.setPadding(dp(12), dp(10), dp(12), dp(10))
-        box.addView(pkgInput)
-
-        val kc = tv(Loc.s("مفتاح Google Gemini للبحث (اختياري — يتحفظ على موبايلك بس)"), 12.5f, MUTED)
-        kc.setPadding(0, dp(14), 0, dp(6))
-        box.addView(kc)
-        keyInput = EditText(this)
-        keyInput.setText(store.geminiKey)
-        keyInput.textSize = 14f
-        keyInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        keyInput.background = bg(BG, 12, LINE)
-        keyInput.setPadding(dp(12), dp(10), dp(12), dp(10))
-        keyInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { store.geminiKey = s?.toString() ?: "" }
-        })
-        box.addView(keyInput)
-
-        val mc = tv(Loc.s("موديل Gemini"), 12.5f, MUTED)
-        mc.setPadding(0, dp(10), 0, dp(6))
-        box.addView(mc)
-        modelInput = EditText(this)
-        modelInput.setText(store.geminiModel)
-        modelInput.textSize = 14f
-        modelInput.background = bg(BG, 12, LINE)
-        modelInput.setPadding(dp(12), dp(10), dp(12), dp(10))
-        modelInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-            override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                val t = s?.toString()?.trim() ?: ""
-                if (t.isNotEmpty()) store.geminiModel = t
-            }
-        })
-        box.addView(modelInput)
-        c.addView(box)
-        head.setOnClickListener {
-            val open = box.visibility == View.VISIBLE
-            box.visibility = if (open) View.GONE else View.VISIBLE
-            head.text = if (open) Loc.s("إعدادات متقدمة ▾") else "إعدادات متقدمة ▴"
-        }
+        val noteRow = Ui.hbox(this)
+        noteRow.setPadding(0, Ui.dp(this, 12), 0, 0)
+        val note = Ui.tv(this, Loc.s("يقف فورًا لو مش متأكد من الإجابة، أو ظهر دفع/باسورد/صلاحية، أو عند الحد اللي حددته."), 11.5f, pal.muted)
+        Ui.iconOn(note, this, R.drawable.ic_shield, pal.muted, 8)
+        noteRow.addView(note, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        c.addView(noteRow)
         return c
     }
 
     private fun buildReportCard(): View {
-        val c = card()
-        val head = hbox()
-        head.addView(tv(Loc.s("التقرير"), 16f, INK, true), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val shareBtn = tv(Loc.s("مشاركة"), 13f, PRIMARY, true)
-        shareBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
-        shareBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
-        shareBtn.isClickable = true
-        shareBtn.setOnClickListener { share() }
+        val c = Ui.card(this, pal)
+        val head = Ui.hbox(this)
+        head.addView(Ui.sectionTitle(this, pal, Loc.s("التقرير")), Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val shareBtn = Ui.chip(this, pal, Loc.s("مشاركة")) { share() }
+        Ui.iconOn(shareBtn, this, R.drawable.ic_share, pal.primary, 8)
+        shareBtn.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8))
         head.addView(shareBtn)
         c.addView(head)
-        val statsBtn = tv("📊  الإحصائيات والسجل", 13f, PRIMARY, true)
-        statsBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
-        statsBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
-        statsBtn.isClickable = true
-        statsBtn.setOnClickListener { startActivity(Intent(this, StatsActivity::class.java)) }
-        c.addView(statsBtn)
-        val appShareBtn = tv("📲  شارك التطبيق", 13f, PRIMARY, true)
-        appShareBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
-        appShareBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
-        appShareBtn.isClickable = true
-        appShareBtn.setOnClickListener { shareApp() }
-        c.addView(appShareBtn)
-        val helpBtn = tv("❓  مساعدة", 13f, PRIMARY, true)
-        helpBtn.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
-        helpBtn.setPadding(dp(14), dp(8), dp(14), dp(8))
-        helpBtn.isClickable = true
-        helpBtn.setOnClickListener { showHelp() }
-        c.addView(helpBtn)
 
-        emptyView = tv(Loc.s("لسه ما فيش أسئلة. اضغط \"ابدأ الحل\"."), 13f, MUTED)
-        emptyView.setPadding(0, dp(12), 0, 0)
+        emptyView = Ui.tv(this, Loc.s("لسه ما فيش أسئلة. اضغط \"ابدأ الحل\"."), 13f, pal.muted)
+        emptyView.setPadding(0, Ui.dp(this, 12), 0, 0)
         c.addView(emptyView)
-        logList = vbox()
+        logList = Ui.vbox(this)
         c.addView(logList)
+        return c
+    }
+
+    private fun buildQuickRow(): View {
+        val c = Ui.card(this, pal)
+        val row = Ui.hbox(this)
+        row.gravity = Gravity.CENTER
+        data class Quick(val label: String, val icon: Int, val act: () -> Unit)
+        val items = listOf(
+            Quick(Loc.s("الإعدادات"), R.drawable.ic_gear) { startActivity(Intent(this, SettingsActivity::class.java)) },
+            Quick(Loc.s("الإحصائيات"), R.drawable.ic_chart) { startActivity(Intent(this, StatsActivity::class.java)) },
+            Quick(Loc.s("الأكواد"), R.drawable.ic_key) { startActivity(Intent(this, CodesActivity::class.java)) },
+            Quick(Loc.s("شارك التطبيق"), R.drawable.ic_share) { shareApp() },
+            Quick(Loc.s("مساعدة"), R.drawable.ic_help) { showHelp() }
+        )
+        for ((idx, q) in items.withIndex()) {
+            val cell = Ui.vbox(this)
+            cell.gravity = Gravity.CENTER
+            cell.background = Ui.ripple(Ui.bg(this, pal.soft, 16), Ui.withAlpha(pal.primary, 0x24))
+            cell.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 10))
+            val iv = android.widget.ImageView(this)
+            iv.setImageResource(q.icon)
+            iv.setColorFilter(pal.primary)
+            cell.addView(iv, Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24)))
+            val lb = Ui.tv(this, q.label, 10.5f, pal.ink, true)
+            lb.gravity = Gravity.CENTER
+            lb.textAlignment = View.TEXT_ALIGNMENT_CENTER
+            lb.setPadding(0, Ui.dp(this, 6), 0, 0)
+            cell.addView(lb)
+            cell.isClickable = true
+            Ui.pressFX(cell)
+            cell.setOnClickListener { q.act() }
+            if (idx > 0) {
+                val gap = View(this)
+                row.addView(gap, Ui.lp(Ui.dp(this, 8), 1))
+            }
+            row.addView(cell, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        c.addView(row)
         return c
     }
 
@@ -641,13 +514,13 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        try { Reinstaller.onResume(this) } catch (_: Throwable) {}
         store.appVisible = true
+        try { Reinstaller.onResume(this) } catch (_: Throwable) {}
         h.post(refresh)
         h.postDelayed({
             try {
                 if (!isFinishing && serviceEnabled() && !ServiceState.connected) {
-                    android.widget.Toast.makeText(this, "الخدمة مفعّلة لكن واقفة. اقفلها وافتحها من إعدادات إمكانية الوصول.", android.widget.Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "الخدمة مفعّلة لكن واقفة. اقفلها وافتحها من إعدادات إمكانية الوصول.", Toast.LENGTH_LONG).show()
                 }
             } catch (_: Exception) {}
         }, 2500)
@@ -656,6 +529,9 @@ class MainActivity : Activity() {
     override fun onPause() {
         store.appVisible = false
         h.removeCallbacks(refresh)
+        dotPulse?.cancel()
+        dotPulse = null
+        statusDot.alpha = 1f
         super.onPause()
     }
 
@@ -702,8 +578,7 @@ class MainActivity : Activity() {
             Toast.makeText(this, Loc.s("اكتب عدد الأسئلة (1 أو أكتر)"), Toast.LENGTH_LONG).show()
             return
         }
-        var pkg = pkgInput.text.toString().trim()
-        if (pkg.isEmpty()) pkg = store.pkg
+        var pkg = store.pkg.trim()
         if (pkg.isEmpty()) pkg = findNusuk() ?: ""
         if (pkg.isEmpty()) pkg = listOf("com.nusuk.app", "sa.gov.nusuk.app", "sa.gov.nusuk", "com.nusuk.nusukapp", "com.nusuk").firstOrNull { packageManager.getLaunchIntentForPackage(it) != null } ?: ""
         store.limit = n
@@ -729,11 +604,11 @@ class MainActivity : Activity() {
         shownSpeed = s
         for ((i, v) in speedViews.withIndex()) {
             if (i == s) {
-                v.background = ripple(bg(PRIMARY, 11))
+                v.background = Ui.ripple(Ui.bg(this, pal.primary, 13), 0x33FFFFFF)
                 v.setTextColor(0xFFFFFFFF.toInt())
             } else {
                 v.background = null
-                v.setTextColor(MUTED)
+                v.setTextColor(pal.muted)
             }
         }
     }
@@ -751,42 +626,56 @@ class MainActivity : Activity() {
         val limit = store.limit.coerceAtLeast(1)
 
         setupCard.visibility = if (enabled) View.GONE else View.VISIBLE
-        try { fixStatus.text = Reinstaller.status.ifEmpty { Reinstaller.SUBTITLE } } catch (_: Throwable) {}
-        setDot(pillDot, if (enabled) GREEN else RED)
-        pillText.text = if (enabled) "الخدمة مفعّلة" else "الخدمة متوقفة"
+        fixCard.visibility = if (enabled) View.GONE else View.VISIBLE
+        try {
+            fixStatus.text = Reinstaller.status.ifEmpty { "" }
+            fixStatus.visibility = if (Reinstaller.status.isEmpty()) View.GONE else View.VISIBLE
+            fixBtn.isEnabled = !Reinstaller.busy
+            fixBtn.alpha = if (Reinstaller.busy) 0.6f else 1f
+        } catch (_: Throwable) {}
+        Ui.setDot(pillDot, if (enabled) pal.green else pal.red)
+        pillText.text = if (enabled) Loc.s("الخدمة مفعّلة") else Loc.s("الخدمة متوقفة")
 
         val color = when {
-            running -> GREEN
-            status.startsWith("اكتمل") -> GREEN
-            status.startsWith("توقف") -> AMBER
-            else -> GREY
+            running -> pal.green
+            status.startsWith("اكتمل") -> pal.green
+            status.startsWith("توقف") -> pal.amber
+            else -> pal.grey
         }
-        setDot(statusDot, color)
+        Ui.setDot(statusDot, color)
         statusText.text = status
 
-        val fill = count.coerceAtMost(limit).toFloat()
-        val rest = (limit - count).coerceAtLeast(0).toFloat()
-        if (fill != shownFill || rest != shownRest) {
-            shownFill = fill
-            shownRest = rest
-            (barFill.layoutParams as LinearLayout.LayoutParams).weight = fill
-            (barRest.layoutParams as LinearLayout.LayoutParams).weight = rest
-            barFill.requestLayout()
+        // pulsing dot while running
+        if (running && dotPulse == null) {
+            dotPulse = Ui.pulse(statusDot)
+        } else if (!running && dotPulse != null) {
+            dotPulse?.cancel()
+            dotPulse = null
+            statusDot.alpha = 1f
+        }
+
+        val p = count.coerceAtMost(limit).toFloat() / limit.toFloat()
+        if (p != shownProgress) {
+            shownProgress = p
+            ring.setProgress(p, animate = true)
+            ringCount.text = count.toString()
+            ringGoal.text = Loc.s("من") + " " + if (limit >= 9999) "∞" else limit.toString()
         }
 
         val started = store.startedAt
         val end = if (running) System.currentTimeMillis() else store.endedAt
         val elapsed = if (started > 0 && end >= started) end - started else 0L
-        statSolved.text = "$count/$limit"
         statTime.text = if (started > 0) fmtTime(elapsed) else "—"
         statAvg.text = if (count > 0 && elapsed > 0) String.format("%.1f ث", elapsed / 1000.0 / count) else "—"
 
         if (running) {
             actionBtn.text = Loc.s("إيقاف")
-            actionBtn.background = ripple(bg(RED, 14))
+            actionBtn.background = Ui.ripple(Ui.bg(this, pal.red, 18), 0x33FFFFFF)
+            Ui.iconOn(actionBtn, this, R.drawable.ic_stop, 0xFFFFFFFF.toInt())
         } else {
             actionBtn.text = Loc.s("ابدأ الحل")
-            actionBtn.background = ripple(bg(PRIMARY, 14))
+            actionBtn.background = Ui.ripple(Ui.primaryGrad(this, pal), 0x33FFFFFF)
+            Ui.iconOn(actionBtn, this, R.drawable.ic_play, 0xFFFFFFFF.toInt())
         }
         applySpeed()
         renderTeach()
@@ -816,30 +705,30 @@ class MainActivity : Activity() {
 
     private fun entryView(g: List<String>): View {
         val accent = when {
-            g[0].startsWith("✗") -> RED
-            g[0].startsWith("✋") -> AMBER
-            else -> GREEN
+            g[0].startsWith("✗") -> pal.red
+            g[0].startsWith("✋") -> pal.amber
+            else -> pal.green
         }
-        val row = hbox()
+        val row = Ui.hbox(this)
         row.gravity = Gravity.TOP
-        row.background = bg(BG, 12)
-        val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.setMargins(0, dp(10), 0, 0)
+        row.background = Ui.bg(this, pal.soft, 14)
+        val p = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        p.setMargins(0, Ui.dp(this, 10), 0, 0)
         row.layoutParams = p
 
         val bar = View(this)
-        bar.background = bg(accent, 3)
-        row.addView(bar, lp(dp(4), ViewGroup.LayoutParams.MATCH_PARENT))
+        bar.background = Ui.bg(this, accent, 3)
+        row.addView(bar, Ui.lp(Ui.dp(this, 4), ViewGroup.LayoutParams.MATCH_PARENT))
 
-        val col = vbox()
-        col.setPadding(dp(12), dp(10), dp(12), dp(10))
-        col.addView(tv(g[0], 14f, INK, true))
+        val col = Ui.vbox(this)
+        col.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10))
+        col.addView(Ui.tv(this, g[0], 14f, pal.ink, true))
         for (extra in g.drop(1)) {
-            val t = tv(extra, 12.5f, MUTED)
-            t.setPadding(0, dp(3), 0, 0)
+            val t = Ui.tv(this, extra, 12.5f, pal.muted)
+            t.setPadding(0, Ui.dp(this, 3), 0, 0)
             col.addView(t)
         }
-        row.addView(col, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(col, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         return row
     }
 

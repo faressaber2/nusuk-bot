@@ -3,10 +3,6 @@ package com.example.nusukbot
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
@@ -18,7 +14,6 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
@@ -31,20 +26,8 @@ import android.widget.Toast
  */
 class SettingsActivity : Activity() {
 
-    private companion object {
-        const val PRIMARY = 0xFF0B6E4F.toInt()
-        const val PRIMARY_DARK = 0xFF064A35.toInt()
-        const val BG = 0xFFF2F5F4.toInt()
-        const val CARD = 0xFFFFFFFF.toInt()
-        const val INK = 0xFF16241F.toInt()
-        const val MUTED = 0xFF6A7A74.toInt()
-        const val LINE = 0xFFE3E9E6.toInt()
-        const val RED = 0xFFD64545.toInt()
-        const val AMBER = 0xFFE59A12.toInt()
-        const val GREY = 0xFF9AA7A2.toInt()
-    }
-
     private lateinit var store: Store
+    private lateinit var pal: Ui.Pal
 
     private lateinit var limitInput: EditText
     private lateinit var limitNote: TextView
@@ -59,15 +42,17 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
-        window.statusBarColor = PRIMARY_DARK
+        pal = Ui.pal(this)
+        Ui.bars(this, pal)
 
-        val page = vbox()
-        page.setBackgroundColor(BG)
+        val page = Ui.vbox(this)
+        page.setBackgroundColor(pal.bg)
         page.addView(buildHeader())
 
-        val body = vbox()
-        body.setPadding(dp(16), dp(16), dp(16), dp(16))
+        val body = Ui.vbox(this)
+        body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
         body.addView(buildLimitCard())
+        body.addView(buildSpeedCard())
         body.addView(buildKeysCard())
         body.addView(buildBehaviorCard())
         body.addView(buildAdvancedCard())
@@ -75,7 +60,7 @@ class SettingsActivity : Activity() {
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(BG)
+        root.setBackgroundColor(pal.bg)
         val sv = ScrollView(this)
         sv.isFillViewport = true
         sv.addView(page)
@@ -84,6 +69,7 @@ class SettingsActivity : Activity() {
         setContentView(root)
 
         render()
+        sv.post { Ui.staggerIn(body) }
     }
 
     override fun onResume() {
@@ -91,131 +77,34 @@ class SettingsActivity : Activity() {
         render()
     }
 
-    // ---------------------------------------------------------------- UI helpers
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density + 0.5f).toInt()
-
-    private fun bg(color: Int, radius: Int, stroke: Int = 0): GradientDrawable {
-        val g = GradientDrawable()
-        g.setColor(color)
-        g.cornerRadius = dp(radius).toFloat()
-        if (stroke != 0) g.setStroke(dp(1), stroke)
-        return g
-    }
-
-    private fun ripple(base: GradientDrawable, rippleColor: Int = 0x33000000): RippleDrawable =
-        RippleDrawable(ColorStateList.valueOf(rippleColor), base, null)
-
-    private fun tv(text: String, size: Float, color: Int = INK, bold: Boolean = false): TextView {
-        val v = TextView(this)
-        v.text = text
-        v.textSize = size
-        v.setTextColor(color)
-        v.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-        if (bold) v.setTypeface(v.typeface, Typeface.BOLD)
-        return v
-    }
-
-    private fun lp(w: Int, hh: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, hh, weight)
-
-    private fun vbox(): LinearLayout {
-        val l = LinearLayout(this)
-        l.orientation = LinearLayout.VERTICAL
-        l.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        return l
-    }
-
-    private fun hbox(): LinearLayout {
-        val l = LinearLayout(this)
-        l.orientation = LinearLayout.HORIZONTAL
-        l.gravity = Gravity.CENTER_VERTICAL
-        l.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        return l
-    }
-
-    private fun card(): LinearLayout {
-        val c = vbox()
-        c.background = bg(CARD, 22, LINE)
-        c.setPadding(dp(18), dp(18), dp(18), dp(18))
-        val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.setMargins(0, 0, 0, dp(12))
-        c.layoutParams = p
-        c.elevation = dp(2).toFloat()
-        return c
-    }
-
-    private fun button(text: String, fill: Int, textColor: Int, stroke: Int = 0, onClick: () -> Unit): TextView {
-        val b = tv(text, 15f, textColor, true)
-        b.gravity = Gravity.CENTER
-        b.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        b.setPadding(dp(16), dp(14), dp(16), dp(14))
-        b.background = if (stroke != 0) ripple(bg(fill, 14, stroke)) else ripple(bg(fill, 14))
-        b.isClickable = true
-        b.setOnClickListener { onClick() }
-        return b
-    }
-
-    private fun sectionTitle(text: String): TextView {
-        val t = tv(text, 16f, PRIMARY_DARK, true)
-        t.setPadding(0, 0, 0, dp(4))
-        return t
-    }
-
-    private fun sectionHint(text: String): TextView {
-        val t = tv(text, 12.5f, MUTED)
-        t.setPadding(0, 0, 0, dp(10))
-        return t
-    }
-
-    private fun switchRow(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit): LinearLayout {
-        val row = hbox()
-        val texts = vbox()
-        texts.addView(tv(title, 14f, INK, true))
-        if (hint.isNotEmpty()) texts.addView(tv(hint, 12f, MUTED))
-        row.addView(texts, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val sw = Switch(this)
-        sw.isChecked = checked
-        sw.setOnCheckedChangeListener { _, on -> onChange(on) }
-        row.addView(sw)
-        val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.setMargins(0, dp(8), 0, 0)
-        row.layoutParams = p
-        return row
-    }
-
     // ---------------------------------------------------------------- cards
 
     private fun buildHeader(): View {
-        val header = vbox()
-        val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(PRIMARY_DARK, PRIMARY))
-        val r = dp(28).toFloat()
-        g.cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r)
-        header.background = g
-        header.setPadding(dp(22), dp(34), dp(22), dp(26))
-        header.elevation = dp(4).toFloat()
-        header.addView(tv("الإعدادات", 24f, 0xFFFFFFFF.toInt(), true))
-        header.addView(tv("كل حاجة بتتحفظ فورًا. عدد الأسئلة والسرعة بيتقفلوا أثناء الحل.", 12.5f, 0xCCFFFFFF.toInt()))
-        return header
+        val (frame, content) = Ui.header(this, pal)
+        content.addView(Ui.backRow(this) { finish() })
+        content.addView(Ui.tv(this, "الإعدادات", 25f, 0xFFFFFFFF.toInt(), true))
+        val sub = Ui.tv(this, "كل حاجة بتتحفظ فورًا. عدد الأسئلة والسرعة بيتقفلوا أثناء الحل.", 12.5f, 0xCCFFFFFF.toInt())
+        sub.setPadding(0, Ui.dp(this, 4), 0, 0)
+        content.addView(sub)
+        return frame
     }
 
     private fun buildLimitCard(): View {
-        val c = card()
-        c.addView(sectionTitle("عدد الأسئلة في الجلسة"))
-        c.addView(sectionHint("الحد اللي البوت يقف عنده. بيبدأ من جديد كل مرة تضغط ابدأ."))
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, "عدد الأسئلة في الجلسة"))
+        c.addView(Ui.sectionHint(this, pal, "الحد اللي البوت يقف عنده. بيبدأ من جديد كل مرة تضغط ابدأ."))
 
-        val row = hbox()
-        val minus = button("−", BG, INK, LINE) {
+        val row = Ui.hbox(this)
+        val minus = Ui.outlineButton(this, pal, "−") {
             val n = (limitInput.text.toString().toIntOrNull() ?: store.limit) - 5
             limitInput.setText(n.coerceAtLeast(1).toString())
         }
-        limitInput = EditText(this)
+        limitInput = Ui.field(this, pal)
         limitInput.inputType = InputType.TYPE_CLASS_NUMBER
         limitInput.setText(store.limit.toString())
         limitInput.textSize = 20f
-        limitInput.setTypeface(limitInput.typeface, Typeface.BOLD)
+        limitInput.setTypeface(limitInput.typeface, android.graphics.Typeface.BOLD)
         limitInput.gravity = Gravity.CENTER
-        limitInput.background = bg(BG, 12, LINE)
-        limitInput.setPadding(dp(8), dp(10), dp(8), dp(10))
         limitInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
@@ -224,52 +113,51 @@ class SettingsActivity : Activity() {
                 if (n != null && n >= 1 && !store.running) store.limit = n
             }
         })
-        val plus = button("+", BG, INK, LINE) {
+        val plus = Ui.outlineButton(this, pal, "+") {
             val n = (limitInput.text.toString().toIntOrNull() ?: store.limit) + 5
             limitInput.setText(n.coerceAtMost(999).toString())
         }
-        row.addView(minus, lp(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
-        val p = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        p.setMargins(dp(8), 0, dp(8), 0)
+        row.addView(minus, Ui.lp(Ui.dp(this, 56), ViewGroup.LayoutParams.WRAP_CONTENT))
+        val p = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        p.setMargins(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0)
         row.addView(limitInput, p)
-        row.addView(plus, lp(dp(56), ViewGroup.LayoutParams.WRAP_CONTENT))
+        row.addView(plus, Ui.lp(Ui.dp(this, 56), ViewGroup.LayoutParams.WRAP_CONTENT))
         c.addView(row)
 
-        val chips = hbox()
+        val chips = Ui.hbox(this)
+        chips.setPadding(0, Ui.dp(this, 10), 0, 0)
+        var first = true
         for (n in listOf(10, 25, 50, 100)) {
-            val chip = tv(n.toString(), 14f, PRIMARY, true)
-            chip.gravity = Gravity.CENTER
-            chip.textAlignment = View.TEXT_ALIGNMENT_CENTER
-            chip.background = ripple(bg(0xFFE6F3EE.toInt(), 12))
-            chip.setPadding(0, dp(10), 0, dp(10))
-            chip.isClickable = true
-            chip.setOnClickListener { if (!store.running) limitInput.setText(n.toString()) }
-            val cp = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            cp.setMargins(dp(6), dp(10), 0, 0)
-            chips.addView(chip, cp)
+            if (!first) {
+                val gap = View(this)
+                chips.addView(gap, Ui.lp(Ui.dp(this, 8), 1))
+            }
+            first = false
+            val chip = Ui.chip(this, pal, n.toString()) { if (!store.running) limitInput.setText(n.toString()) }
+            chips.addView(chip, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         c.addView(chips)
 
-        limitNote = tv("", 11.5f, AMBER)
-        limitNote.setPadding(0, dp(10), 0, 0)
+        limitNote = Ui.tv(this, "", 11.5f, pal.amber)
+        limitNote.setPadding(0, Ui.dp(this, 10), 0, 0)
         c.addView(limitNote)
         return c
     }
 
     private fun buildSpeedCard(): View {
-        val c = card()
-        c.addView(sectionTitle("السرعة"))
-        c.addView(sectionHint("أسرع = وقت أقل بين الخطوات. لو ظهرت أخطاء أو تخطّى أسئلة، ارجع لسريع."))
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, "السرعة"))
+        c.addView(Ui.sectionHint(this, pal, "أسرع = وقت أقل بين الخطوات. لو ظهرت أخطاء أو تخطّى أسئلة، ارجع لسريع."))
 
-        val seg = hbox()
-        seg.background = bg(BG, 14, LINE)
-        seg.setPadding(dp(4), dp(4), dp(4), dp(4))
+        val seg = Ui.hbox(this)
+        seg.background = Ui.bg(this, pal.soft, 16, pal.line)
+        seg.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4))
         val names = listOf("عادي", "سريع", "فائق ⚡")
         for ((i, name) in names.withIndex()) {
-            val s = tv(name, 14f, MUTED, true)
+            val s = Ui.tv(this, name, 14f, pal.muted, true)
             s.gravity = Gravity.CENTER
             s.textAlignment = View.TEXT_ALIGNMENT_CENTER
-            s.setPadding(0, dp(10), 0, dp(10))
+            s.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10))
             s.isClickable = true
             s.setOnClickListener {
                 if (store.running) {
@@ -280,40 +168,39 @@ class SettingsActivity : Activity() {
                 applySpeed()
             }
             speedViews.add(s)
-            seg.addView(s, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            seg.addView(s, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         c.addView(seg)
 
-        speedNote = tv("", 11.5f, MUTED)
-        speedNote.setPadding(0, dp(10), 0, 0)
+        speedNote = Ui.tv(this, "", 11.5f, pal.muted)
+        speedNote.setPadding(0, Ui.dp(this, 10), 0, 0)
         c.addView(speedNote)
         return c
     }
 
     private fun buildKeysCard(): View {
-        val c = card()
-        c.addView(sectionTitle("تبادل الأكواد وجمع المفاتيح"))
-        c.addView(sectionHint("لما يخلص عدد الأسئلة، يجمع المفاتيح من قائمة الأكواد لوحده."))
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, "تبادل الأكواد وجمع المفاتيح"))
+        c.addView(Ui.sectionHint(this, pal, "لما يخلص عدد الأسئلة، يجمع المفاتيح من قائمة الأكواد لوحده."))
 
         val cp = getSharedPreferences("codes", MODE_PRIVATE)
-        c.addView(switchRow("مشاركة كودك على nusukkey.xyz", "بيرفع كودك مرة واحدة بس، بدون اسم أو بيانات. مفعّل افتراضيًا.", cp.getBoolean("site_upload", true)) { cp.edit().putBoolean("site_upload", it).apply() })
-        c.addView(switchRow("جمع المفاتيح تلقائيًا", "بيشتغل بعد آخر سؤال في الجلسة.", store.autoKeys) { on ->
+        c.addView(Ui.switchRow(this, pal, "مشاركة كودك على nusukkey.xyz", "بيرفع كودك مرة واحدة بس، بدون اسم أو بيانات. مفعّل افتراضيًا.", cp.getBoolean("site_upload", true)) { cp.edit().putBoolean("site_upload", it).apply() })
+        c.addView(Ui.switchRow(this, pal, "جمع المفاتيح تلقائيًا", "بيشتغل بعد آخر سؤال في الجلسة.", store.autoKeys) { on ->
             store.autoKeys = on
             keysGoalRow.visibility = if (on) View.VISIBLE else View.GONE
         })
 
-        keysGoalRow = hbox()
-        val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.setMargins(0, dp(10), 0, 0)
+        keysGoalRow = Ui.hbox(this)
+        val p = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        p.setMargins(0, Ui.dp(this, 12), 0, 0)
         keysGoalRow.layoutParams = p
-        keysGoalRow.addView(tv("عدد المفاتيح المطلوب", 13.5f, INK), lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        keyGoalInput = EditText(this)
+        keysGoalRow.addView(Ui.tv(this, "عدد المفاتيح المطلوب", 13.5f, pal.ink), Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        keyGoalInput = Ui.field(this, pal)
         keyGoalInput.inputType = InputType.TYPE_CLASS_NUMBER
         keyGoalInput.setText(store.keyGoal.toString())
         keyGoalInput.textSize = 16f
         keyGoalInput.gravity = Gravity.CENTER
-        keyGoalInput.background = bg(BG, 12, LINE)
-        keyGoalInput.setPadding(dp(8), dp(8), dp(8), dp(8))
+        keyGoalInput.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8))
         keyGoalInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
@@ -322,50 +209,52 @@ class SettingsActivity : Activity() {
                 if (n != null && n >= 1) store.keyGoal = n
             }
         })
-        keysGoalRow.addView(keyGoalInput, lp(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT))
+        keysGoalRow.addView(keyGoalInput, Ui.lp(Ui.dp(this, 72), ViewGroup.LayoutParams.WRAP_CONTENT))
         keysGoalRow.visibility = if (store.autoKeys) View.VISIBLE else View.GONE
         c.addView(keysGoalRow)
 
-        val open = button("افتح قائمة الأكواد", BG, PRIMARY, LINE) {
+        val open = Ui.outlineButton(this, pal, "افتح قائمة الأكواد", R.drawable.ic_key) {
             startActivity(Intent(this, CodesActivity::class.java))
         }
-        val op = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        op.setMargins(0, dp(12), 0, 0)
+        val op = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        op.setMargins(0, Ui.dp(this, 12), 0, 0)
         open.layoutParams = op
         c.addView(open)
         return c
     }
 
     private fun buildBehaviorCard(): View {
-        val c = card()
-        c.addView(sectionTitle("سلوك البوت"))
-        c.addView(sectionHint("إيه اللي يحصل لو السؤال مش واضح أو مش موجود."))
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, "سلوك البوت"))
+        c.addView(Ui.sectionHint(this, pal, "إيه اللي يحصل لو السؤال مش واضح أو مش موجود."))
 
-        c.addView(switchRow("English UI", "يطبّق على الشاشة الرئيسية وشاشة الأكواد بعد ما تفتح التطبيق تاني. العربي هو الافتراضي.", Loc.en) { Loc.set(this, it) })
-        c.addView(switchRow("إشعار الحالة أثناء التشغيل", "بيبيّن العدد وآخر خطوة وسبب التوقف، وفيه زر إيقاف واستئناف.", store.notify) { store.notify = it; Notifier.update(this, true) })
-        c.addView(switchRow("تخمين ذكي بدل التوقف", "لو خيارين متقاربين يختار الأرجح ويكمل. 3 غلط ورا بعض = يوقف.", store.guess) { store.guess = it })
-        c.addView(switchRow("البحث في النت", "لو السؤال مش في المكتبة يدوّر في ويكيبيديا قبل ما يقف.", store.web) { store.web = it })
-        c.addView(switchRow("الدائرة العائمة داخل نسك", "زرار عايم يبدأ ويوقف من غير ما تخرج من نسك.", store.bubble) { store.bubble = it })
-        c.addView(switchRow("الدائرة داخل نسك فقط", "اقفلها لو مش عايزها تظهر فوق تطبيقات تانية.", store.bubbleOnlyNusuk) { store.bubbleOnlyNusuk = it })
+        c.addView(Ui.switchRow(this, pal, "English UI", "يطبّق على الشاشة الرئيسية وشاشة الأكواد بعد ما تفتح التطبيق تاني. العربي هو الافتراضي.", Loc.en) { Loc.set(this, it) })
+        c.addView(Ui.switchRow(this, pal, "إشعار الحالة أثناء التشغيل", "بيبيّن العدد وآخر خطوة وسبب التوقف، وفيه زر إيقاف واستئناف.", store.notify) { store.notify = it; Notifier.update(this, true) })
+        c.addView(Ui.switchRow(this, pal, "تخمين ذكي بدل التوقف", "لو خيارين متقاربين يختار الأرجح ويكمل. 3 غلط ورا بعض = يوقف.", store.guess) { store.guess = it })
+        c.addView(Ui.switchRow(this, pal, "البحث في النت", "لو السؤال مش في المكتبة يدوّر في ويكيبيديا قبل ما يقف.", store.web) { store.web = it })
+        c.addView(Ui.switchRow(this, pal, "الدائرة العائمة داخل نسك", "زرار عايم يبدأ ويوقف من غير ما تخرج من نسك.", store.bubble) { store.bubble = it })
+        c.addView(Ui.switchRow(this, pal, "الدائرة داخل نسك فقط", "اقفلها لو مش عايزها تظهر فوق تطبيقات تانية.", store.bubbleOnlyNusuk) { store.bubbleOnlyNusuk = it })
         return c
     }
 
     private fun buildAdvancedCard(): View {
-        val c = card()
-        val head = tv("متقدم ▾", 14f, MUTED, true)
+        val c = Ui.card(this, pal)
+        val head = Ui.tv(this, "متقدم ▾", 14f, pal.muted, true)
         head.isClickable = true
         c.addView(head)
 
-        val box = vbox()
+        val box = Ui.vbox(this)
         box.visibility = View.GONE
-        head.setOnClickListener { box.visibility = if (box.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
+        head.setOnClickListener {
+            val open = box.visibility == View.VISIBLE
+            box.visibility = if (open) View.GONE else View.VISIBLE
+            head.text = if (open) "متقدم ▾" else "متقدم ▴"
+        }
 
-        box.addView(sectionHint("اسم حزمة نسك (سيبه فاضي ليتحدد تلقائيًا)"))
-        val pkgInput = EditText(this)
+        box.addView(Ui.sectionHint(this, pal, "اسم حزمة نسك (سيبه فاضي ليتحدد تلقائيًا)"))
+        val pkgInput = Ui.field(this, pal)
         pkgInput.setText(store.pkg)
         pkgInput.textSize = 14f
-        pkgInput.background = bg(BG, 12, LINE)
-        pkgInput.setPadding(dp(12), dp(10), dp(12), dp(10))
         pkgInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
@@ -373,13 +262,11 @@ class SettingsActivity : Activity() {
         })
         box.addView(pkgInput)
 
-        box.addView(sectionHint("مفتاح Gemini (اختياري، بيتحفظ على الموبايل بس)"))
-        val keyInput = EditText(this)
+        box.addView(Ui.sectionHint(this, pal, "مفتاح Gemini (اختياري، بيتحفظ على الموبايل بس)"))
+        val keyInput = Ui.field(this, pal)
         keyInput.setText(store.geminiKey)
         keyInput.textSize = 14f
         keyInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        keyInput.background = bg(BG, 12, LINE)
-        keyInput.setPadding(dp(12), dp(10), dp(12), dp(10))
         keyInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, cc: Int) {}
@@ -392,24 +279,25 @@ class SettingsActivity : Activity() {
     }
 
     private fun buildBottomBar(): View {
-        val bar = vbox()
-        bar.background = bg(CARD, 0, LINE)
-        bar.setPadding(dp(16), dp(12), dp(16), dp(16))
-        bar.elevation = dp(12).toFloat()
+        val bar = Ui.vbox(this)
+        bar.background = Ui.bg(this, pal.card, 0, pal.line)
+        bar.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 16))
+        bar.elevation = Ui.dp(this, 12).toFloat()
 
-        stateText = tv("", 12f, MUTED, true)
-        stateText.setPadding(0, 0, 0, dp(8))
+        stateText = Ui.tv(this, "", 12f, pal.muted, true)
+        stateText.setPadding(0, 0, 0, Ui.dp(this, 8))
         bar.addView(stateText)
 
-        val row = hbox()
-        actionBtn = button("ابدأ الحل", PRIMARY, 0xFFFFFFFF.toInt()) { onAction() }
+        val row = Ui.hbox(this)
+        actionBtn = Ui.primaryButton(this, pal, "ابدأ الحل", R.drawable.ic_play) { onAction() }
         actionBtn.textSize = 17f
-        actionBtn.setPadding(dp(16), dp(16), dp(16), dp(16))
-        row.addView(actionBtn, lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        actionBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
+        row.addView(actionBtn, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        resetBtn = button("تصفير", BG, MUTED, LINE) { resetProgress() }
-        val rp = lp(dp(96), ViewGroup.LayoutParams.WRAP_CONTENT)
-        rp.setMargins(dp(8), 0, 0, 0)
+        resetBtn = Ui.outlineButton(this, pal, "تصفير") { resetProgress() }
+        resetBtn.setTextColor(pal.muted)
+        val rp = Ui.lp(Ui.dp(this, 96), ViewGroup.LayoutParams.WRAP_CONTENT)
+        rp.setMargins(Ui.dp(this, 8), 0, 0, 0)
         row.addView(resetBtn, rp)
         bar.addView(row)
         return bar
@@ -421,11 +309,11 @@ class SettingsActivity : Activity() {
         val s = store.speed
         for ((i, v) in speedViews.withIndex()) {
             if (i == s) {
-                v.background = ripple(bg(PRIMARY, 11))
+                v.background = Ui.ripple(Ui.bg(this, pal.primary, 13), 0x33FFFFFF)
                 v.setTextColor(0xFFFFFFFF.toInt())
             } else {
                 v.background = null
-                v.setTextColor(MUTED)
+                v.setTextColor(pal.muted)
             }
         }
         speedNote.text = when (s) {
@@ -442,12 +330,17 @@ class SettingsActivity : Activity() {
         limitNote.text = if (running) "مقفول أثناء الحل — أوقف الأول." else ""
 
         actionBtn.text = if (running) "إيقاف" else "ابدأ الحل"
-        actionBtn.background = ripple(
-            if (running) bg(RED, 16) else bg(PRIMARY, 16)
-        )
+        if (running) {
+            actionBtn.background = Ui.ripple(Ui.bg(this, pal.red, 18), 0x33FFFFFF)
+            Ui.iconOn(actionBtn, this, R.drawable.ic_stop, 0xFFFFFFFF.toInt())
+        } else {
+            actionBtn.background = Ui.ripple(Ui.primaryGrad(this, pal), 0x33FFFFFF)
+            Ui.iconOn(actionBtn, this, R.drawable.ic_play, 0xFFFFFFFF.toInt())
+        }
         stateText.text = if (running) "شغال — ${store.count} / ${store.limit}" else "متوقف — ${store.status}"
-        stateText.setTextColor(if (running) PRIMARY else MUTED)
+        stateText.setTextColor(if (running) pal.primary else pal.muted)
         resetBtn.visibility = if (running) View.GONE else View.VISIBLE
+        applySpeed()
     }
 
     private fun onAction() {

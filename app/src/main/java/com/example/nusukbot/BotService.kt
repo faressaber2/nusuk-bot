@@ -1052,6 +1052,15 @@ class BotService : AccessibilityService() {
         }
     }
 
+    private var bubbleTone = -1
+
+    private fun bubbleBg(top: Int, bottom: Int): GradientDrawable {
+        val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom))
+        g.shape = GradientDrawable.OVAL
+        g.setStroke(dp(2), 0xFFE3B754.toInt())
+        return g
+    }
+
     private fun addBubble() {
         try {
             val wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -1062,12 +1071,8 @@ class BotService : AccessibilityService() {
             v.textSize = 11f
             v.setTypeface(v.typeface, Typeface.BOLD)
             v.includeFontPadding = false
-            val bg = GradientDrawable()
-            bg.shape = GradientDrawable.OVAL
-            bg.setColor(0xFF0B6E4F.toInt())
-            bg.setStroke(dp(2), 0xFFE3B341.toInt())
-            v.background = bg
-            v.elevation = dp(6).toFloat()
+            v.background = bubbleBg(0xFF128A5E.toInt(), 0xFF06422D.toInt())
+            v.elevation = dp(8).toFloat()
 
             val lp = WindowManager.LayoutParams(
                 size, size,
@@ -1151,15 +1156,23 @@ class BotService : AccessibilityService() {
             else -> "▶\n" + store.count + "/" + lim()
         }
         if (v.text.toString() != text) v.text = text
-        (v.background as? GradientDrawable)?.setColor(
-            when {
-                searching -> 0xFF1F6FEB.toInt()
-                running -> 0xFFD64545.toInt()
-                done -> 0xFF1E9E6A.toInt()
-                !running -> 0xFFB07A0B.toInt()
-                else -> 0xFF0B6E4F.toInt()
+        val tone = when {
+            searching -> 0
+            running -> 1
+            done -> 2
+            !running -> 3
+            else -> 4
+        }
+        if (tone != bubbleTone) {
+            bubbleTone = tone
+            when (tone) {
+                0 -> v.background = bubbleBg(0xFF3E8EED.toInt(), 0xFF1F5FBF.toInt())
+                1 -> v.background = bubbleBg(0xFFE05252.toInt(), 0xFFB03030.toInt())
+                2 -> v.background = bubbleBg(0xFF22B573.toInt(), 0xFF0E7A4C.toInt())
+                3 -> v.background = bubbleBg(0xFFC28E10.toInt(), 0xFF8F6808.toInt())
+                else -> v.background = bubbleBg(0xFF128A5E.toInt(), 0xFF06422D.toInt())
             }
-        )
+        }
         v.alpha = if (running) 0.8f else 1f
     }
 
@@ -1220,10 +1233,12 @@ class BotService : AccessibilityService() {
             v.maxWidth = dp(280)
             v.setPadding(dp(14), dp(8), dp(14), dp(8))
             val bg = GradientDrawable()
-            bg.cornerRadius = dp(18).toFloat()
+            bg.cornerRadius = dp(22).toFloat()
             bg.setColor(tone)
             v.background = bg
-            v.elevation = dp(4).toFloat()
+            v.elevation = dp(6).toFloat()
+            v.alpha = 0f
+            v.animate().alpha(1f).setDuration(180).start()
             val lp = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
