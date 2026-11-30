@@ -37,6 +37,7 @@
         </activity>
 
         <activity android:name=".SettingsActivity" android:exported="false" />
+        <activity android:name=".GuideActivity" android:exported="false" />
         <receiver android:name=".RunActionReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.example.nusukbot.STOP" />
