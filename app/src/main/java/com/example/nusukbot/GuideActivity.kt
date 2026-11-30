@@ -42,14 +42,13 @@ class GuideActivity : Activity() {
      * - Everyone else: ACCESSIBILITY_DETAILS_SETTINGS (AOSP / Pixel), then ACCESSIBILITY_SETTINGS with the highlight extras.
      * - Last: plain ACCESSIBILITY_SETTINGS. No brand-specific activity names are guessed beyond the ones above.
      */
-    private var routeIdx = 0
-    private var routeNote: TextView? = null
-
-    /** Each press opens the next Settings route that this phone accepts. Route 1 is the one Android itself uses. */
+    /**
+     * Android blocks third-party apps from opening one service's own page (that Intent is protected by a system-only
+     * permission), so the best documented route is the installed-services list; the 3-step card covers the rest.
+     * First route this phone accepts wins.
+     */
     private fun openService() {
-        val cn = ComponentName(this, BotService::class.java)
-        val flat = cn.flattenToString()
-        val shortName = cn.flattenToShortString()
+        val flat = ComponentName(this, BotService::class.java).flattenToString()
         fun withHighlight(i: Intent): Intent {
             val args = Bundle()
             args.putString(":settings:fragment_args_key", flat)
@@ -58,21 +57,13 @@ class GuideActivity : Activity() {
             return i
         }
         val routes = ArrayList<Intent>()
-        routes.add(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, shortName)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        routes.add(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, flat))
         routes.add(withHighlight(Intent("com.samsung.accessibility.installed_service")))
         routes.add(withHighlight(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilityInstalledServiceActivity")))
         routes.add(withHighlight(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
         routes.add(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        var n = 0
-        while (n < routes.size) {
-            val i = routeIdx % routes.size
-            routeIdx++
-            n++
+        for (i in routes) {
             try {
-                startActivity(routes[i])
-                routeNote?.text = "المسار اللي اتفتح: ${i + 1} من ${routes.size}. لو ما وصلتش لصفحة البوت اضغط الزر تاني يجرّب مسار تاني."
+                startActivity(i)
                 return
             } catch (_: Throwable) { }
         }
@@ -161,12 +152,6 @@ class GuideActivity : Activity() {
         b.textSize = 18f
         b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
         holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        val rn = center(Ui.tv(this, "لو الزر فتح الصفحة الرئيسية بس، اضغطه تاني: بيجرّب طريقة تانية كل مرة.", 12.5f, pal.muted))
-        routeNote = rn
-        val rp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        rp.topMargin = Ui.dp(this, 10)
-        holder.addView(rn, rp)
 
         val help = center(Ui.tv(this, "لو الإعدادات ما فتحتش: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة (أو الخدمات المنزّلة) ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
         help.setLineSpacing(0f, 1.3f)
