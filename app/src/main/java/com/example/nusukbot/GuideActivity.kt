@@ -11,11 +11,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
-/** Service-enable screen: one sentence, the picture of the service page, one big button, one fallback line. Gate until the service is on. */
+/** Three illustrated steps with a fixed bottom button; the image fits the remaining height. */
 class GuideActivity : Activity() {
 
     private lateinit var pal: Ui.Pal
@@ -78,14 +77,14 @@ class GuideActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        step = savedInstanceState?.getInt("guide_step", 0)?.coerceIn(0, 3) ?: 0
+        step = savedInstanceState?.getInt("guide_step", 0)?.coerceIn(0, 2) ?: 0
         pal = Ui.pal(this)
         gate = intent?.getBooleanExtra("gate", false) == true
         Ui.bars(this, pal)
 
         val page = Ui.vbox(this)
         page.setBackgroundColor(pal.bg)
-        page.setPadding(0, Ui.dp(this, 36), 0, 0)
+        page.setPadding(0, Ui.dp(this, 8), 0, 0)
         if (!gate) {
             val br = Ui.backRow(this) { finish() }
             val bp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -94,11 +93,8 @@ class GuideActivity : Activity() {
         }
         holder = Ui.vbox(this)
         holder.gravity = Gravity.CENTER_HORIZONTAL
-        holder.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 28))
-        val sv = ScrollView(this)
-        sv.isFillViewport = true
-        sv.addView(holder)
-        page.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        holder.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 12))
+        page.addView(holder, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(page)
         build()
     }
@@ -120,41 +116,34 @@ class GuideActivity : Activity() {
         dp0.bottomMargin = Ui.dp(this, 14)
         holder.addView(doneBanner, dp0)
 
-        val lead = center(Ui.tv(this, "خطوة ${step + 1} من ٤", 21f, pal.ink, true))
+        val lead = center(Ui.tv(this, "خطوة ${step + 1} من ٣", 17f, pal.ink, true))
         Ui.dimaTitle(this, lead)
         val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.bottomMargin = Ui.dp(this, 12)
+        lp.bottomMargin = Ui.dp(this, 8)
         holder.addView(lead, lp)
 
         val iv = ImageView(this)
-        val encoded = assets.open("step_${step + 1}.b64").bufferedReader().use { it.readText() }
+        val encoded = assets.open("step_${step + 2}.b64").bufferedReader().use { it.readText() }
         val imageBytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
         iv.setImageBitmap(android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size))
-        iv.contentDescription = "شرح الخطوة ${step + 1} من ٤"
-        iv.adjustViewBounds = true
+        iv.contentDescription = "شرح الخطوة ${step + 1} من ٣"
+        iv.adjustViewBounds = false
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
-        val ip = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        ip.bottomMargin = Ui.dp(this, 16)
+        val ip = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        ip.bottomMargin = Ui.dp(this, 8)
         holder.addView(iv, ip)
 
         val b = Ui.primaryButton(this, pal, "فهمت", R.drawable.ic_check) {
-            if (step < 3) {
+            if (step < 2) {
                 step++
                 build()
-                (holder.parent as? ScrollView)?.post { (holder.parent as? ScrollView)?.smoothScrollTo(0, 0) }
             } else {
                 openService()
             }
         }
         b.textSize = 18f
-        b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
+        b.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12))
         holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        val help = center(Ui.tv(this, "لو الإعدادات ما فتحتش: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة (أو الخدمات المنزّلة) ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
-        help.setLineSpacing(0f, 1.3f)
-        val hp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        hp.topMargin = Ui.dp(this, 18)
-        holder.addView(help, hp)
 
         Ui.applyFont(this, holder)
         update()
