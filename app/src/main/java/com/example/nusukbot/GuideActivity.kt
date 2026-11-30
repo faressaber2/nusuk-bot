@@ -14,21 +14,49 @@ import android.widget.Toast
 class GuideActivity : Activity() {
 
     private lateinit var pal: Ui.Pal
+    private var gate = false
+
+    private fun serviceEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        val cn = android.content.ComponentName(this, BotService::class.java)
+        return enabled.split(':').any { it.equals(cn.flattenToString(), true) || it.equals(cn.flattenToShortString(), true) }
+    }
+
+    private fun unlockIfEnabled() {
+        if (!serviceEnabled()) return
+        getSharedPreferences("gate", MODE_PRIVATE).edit().putBoolean("guide_done", true).apply()
+        if (gate) finish()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        unlockIfEnabled()
+    }
+
+    @Deprecated("gate")
+    override fun onBackPressed() {
+        if (gate && !serviceEnabled()) {
+            Toast.makeText(this, "فعّل خدمة إمكانية الوصول أولًا للمتابعة", Toast.LENGTH_SHORT).show()
+            return
+        }
+        super.onBackPressed()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pal = Ui.pal(this)
+        gate = intent?.getBooleanExtra("gate", false) == true
         Ui.bars(this, pal)
 
         val page = Ui.vbox(this)
         page.setBackgroundColor(pal.bg)
         val (frame, content) = Ui.header(this, pal)
-        content.addView(Ui.backRow(this) { finish() })
+        if (!gate) content.addView(Ui.backRow(this) { finish() })
         val ttl = Ui.tv(this, "دليل تفعيل الخدمة", 28f, 0xFFFFFFFF.toInt(), true)
         Ui.dimaTitle(this, ttl)
         content.addView(ttl)
         content.addView(Ui.accentBar(this, pal))
-        val sub = Ui.tv(this, "خطوتين: فك الحظر ثم تشغيل الخدمة. لكل خطوة زر يفتح الشاشة المطلوبة مباشرة.", 12.5f, 0xCCFFFFFF.toInt())
+        val sub = Ui.tv(this, "الخطوة الأساسية هي تشغيل الخدمة (الخطوة ٢). فك الحظر (الخطوة ١) تحتاجه بعض الهواتف فقط. لكل خطوة زر يفتح الشاشة مباشرة.", 12.5f, 0xCCFFFFFF.toInt())
         sub.setPadding(0, Ui.dp(this, 4), 0, 0)
         content.addView(sub)
         page.addView(frame)
@@ -37,8 +65,8 @@ class GuideActivity : Activity() {
         body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 24))
 
         body.addView(section(
-            "١) فك حظر الإعدادات المقيّدة",
-            "أندرويد 13 وما فوق يحظر تفعيل الخدمة للتطبيقات المثبتة من خارج المتجر. افعل هذا أولًا.",
+            "١) فك الإعدادات المقيّدة (لو احتجته)",
+            "معلومة: ليست كل الهواتف تحتاج هذه الخطوة. لو الخدمة في الخطوة ٢ رمادية أو ظهرت رسالة حظر، افعل هذه الخطوة ثم ارجع للخطوة ٢.",
             listOf(
                 "اضغط الزر تحت لفتح صفحة معلومات التطبيق.",
                 "اضغط على الثلاث نقاط ⋮ أعلى الشاشة.",
