@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private lateinit var pillText: TextView
     private lateinit var headerSub: TextView
     private lateinit var accCard: LinearLayout
+    private var guideBtn: TextView? = null
     private lateinit var fixCard: LinearLayout
     private lateinit var fixBtn: TextView
     private lateinit var fixStatus: TextView
@@ -138,6 +139,12 @@ class MainActivity : Activity() {
         Ui.applyFont(this, root)
         showTab(0)
         updateGate()
+        // The guide is the first screen until the Accessibility service has been on once.
+        try {
+            val gp = getSharedPreferences("gate", MODE_PRIVATE)
+            if (serviceEnabled()) gp.edit().putBoolean("guide_done", true).apply()
+            else if (!gp.getBoolean("guide_done", false)) startActivity(Intent(this, GuideActivity::class.java).putExtra("gate", true))
+        } catch (_: Throwable) {}
     }
 
     /** Question-library size, loaded once off the main thread, shown in the header. */
@@ -526,6 +533,15 @@ class MainActivity : Activity() {
         ap.setMargins(0, Ui.dp(this, 30), 0, 0)
         actionBtn.layoutParams = ap
         c.addView(actionBtn)
+        val gb = Ui.outlineButton(this, pal, Loc.s("دليل تفعيل الخدمة"), R.drawable.ic_help) {
+            startActivity(Intent(this, GuideActivity::class.java))
+        }
+        val gp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        gp.setMargins(0, Ui.dp(this, 14), 0, 0)
+        gb.layoutParams = gp
+        gb.visibility = View.GONE
+        guideBtn = gb
+        c.addView(gb)
 
         val noteRow = Ui.hbox(this)
         noteRow.setPadding(0, Ui.dp(this, 12), 0, 0)
@@ -835,6 +851,7 @@ class MainActivity : Activity() {
     private fun render() {
         val enabled = serviceEnabled()
         try { accCard.visibility = if (enabled) View.GONE else View.VISIBLE } catch (_: Throwable) {}
+        try { guideBtn?.visibility = if (enabled) View.GONE else View.VISIBLE } catch (_: Throwable) {}
         val running = store.running
         val status = store.status
         val count = store.count
