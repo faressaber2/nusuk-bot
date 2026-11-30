@@ -46,18 +46,24 @@ object GeminiSearch {
 
     fun prompt(question: String, options: List<String>): String {
         val sb = StringBuilder()
-        sb.append("أنت خبير في السيرة النبوية. اختر الإجابة الصحيحة الوحيدة للسؤال التالي.\n")
+        sb.append("أنت مساعد في السيرة النبوية فقط. اعتمد على المصادر المعتمدة: القرآن الكريم، صحيح البخاري ومسلم، سيرة ابن هشام، الرحيق المختوم.\n")
+        sb.append("قواعد صارمة: لا تخترع حديثًا ولا آية ولا تاريخًا ولا اسمًا. لا تفتِ في حكم شرعي. إن اختلف أهل العلم في المسألة أو لم تكن متأكدًا فاكتب 0.\n")
         sb.append("السؤال: ").append(question).append('\n')
         options.forEachIndexed { i, o -> sb.append(i + 1).append(") ").append(o).append('\n') }
-        sb.append("اكتب رقم الخيار الصحيح فقط (رقم واحد) بدون أي شرح. وإن لم تكن متأكدًا اكتب 0.")
+        sb.append("الرد بالشكل التالي فقط بدون أي شرح: رقم الخيار ثم شرطة ثم نسبة ثقتك من 0 إلى 100. مثال: 2-90. وإن لم تكن متأكدًا اكتب 0-0.")
         return sb.toString()
     }
 
-    /** 0-based option index from the model's reply, or null if it gave no usable number. */
+    /** Minimum self-reported confidence (percent) for a model answer to be used at all. */
+    const val MIN_CONF = 85
+
+    /** 0-based option index from the model's reply, or null if it gave no usable number or confidence is below the gate. */
     fun parseChoice(text: String, n: Int): Int? {
         val latin = text.map { ch -> if (ch in '\u0660'..'\u0669') ('0' + (ch - '\u0660')) else ch }.joinToString("")
-        val m = Regex("\\d+").find(latin) ?: return null
-        val v = m.value.toIntOrNull() ?: return null
+        val m = Regex("(\\d+)\\s*[-:/،,]\\s*(\\d+)").find(latin) ?: return null
+        val v = m.groupValues[1].toIntOrNull() ?: return null
+        val conf = m.groupValues[2].toIntOrNull() ?: return null
+        if (conf < MIN_CONF) return null
         return if (v in 1..n) v - 1 else null
     }
 }
