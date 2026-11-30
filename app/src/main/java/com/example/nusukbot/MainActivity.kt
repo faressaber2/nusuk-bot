@@ -140,7 +140,15 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val txt = assets.open("questions.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                bankSize = JSONArray(txt).length()
+                var total = JSONArray(txt).length()
+                try {
+                    for (n in (assets.list("") ?: emptyArray())) {
+                        if (n.startsWith("questions_extra") && n.endsWith(".json")) {
+                            total += JSONArray(assets.open(n).bufferedReader(Charsets.UTF_8).use { it.readText() }).length()
+                        }
+                    }
+                } catch (_: Exception) {}
+                bankSize = total
                 runOnUiThread { if (Ui.alive(this)) updateHeaderSub() }
             } catch (_: Exception) {}
         }.start()

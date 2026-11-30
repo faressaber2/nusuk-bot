@@ -23,22 +23,35 @@ class Bank(private val entries: List<Entry>) {
 
     companion object {
         fun load(ctx: Context): Bank {
-            val txt = ctx.assets.open("questions.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val arr = JSONArray(txt)
+            val names = ArrayList<String>()
+            names.add("questions.json")
+            try {
+                for (n in (ctx.assets.list("") ?: emptyArray()).sorted()) {
+                    if (n.startsWith("questions_extra") && n.endsWith(".json")) names.add(n)
+                }
+            } catch (_: Exception) {}
             val list = ArrayList<Entry>()
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                list.add(
-                    Entry(
-                        o.getInt("id"),
-                        Matcher.norm(o.getString("q_en")),
-                        Matcher.norm(o.getString("a_en")),
-                        strs(o.optJSONArray("q_ar")),
-                        strs(o.optJSONArray("a_ar")),
-                        strs(o.optJSONArray("must")),
-                        strs(o.optJSONArray("a_kw"))
-                    )
-                )
+            for (name in names) {
+                try {
+                    val txt = ctx.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val arr = JSONArray(txt)
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        list.add(
+                            Entry(
+                                o.getInt("id"),
+                                Matcher.norm(o.optString("q_en", "")),
+                                Matcher.norm(o.optString("a_en", "")),
+                                strs(o.optJSONArray("q_ar")),
+                                strs(o.optJSONArray("a_ar")),
+                                strs(o.optJSONArray("must")),
+                                strs(o.optJSONArray("a_kw"))
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    if (name == "questions.json") throw e
+                }
             }
             return Bank(list)
         }
