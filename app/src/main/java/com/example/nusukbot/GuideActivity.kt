@@ -24,8 +24,9 @@ class GuideActivity : Activity() {
     private var step = 0
 
     private class Step(
-        val title: String, val text: String, val mock: List<String>, val hi: Int,
-        val btn: String?, val act: (() -> Unit)?, val help: String? = null
+        val title: String, val text: String, val img: Int,
+        val btn: String?, val act: (() -> Unit)?, val help: String? = null,
+        val btn2: String? = null, val act2: (() -> Unit)? = null
     )
 
     private lateinit var steps: List<Step>
@@ -43,6 +44,17 @@ class GuideActivity : Activity() {
         catch (_: Throwable) { Toast.makeText(this, "افتح الإعدادات ثم إمكانية الوصول", Toast.LENGTH_LONG).show() }
     }
 
+    /** Deepest link we can: the bot's own accessibility service page (Android 13+ Settings), else the accessibility list. */
+    private fun openService() {
+        try {
+            val i = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+            i.putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(this, BotService::class.java).flattenToString())
+            startActivity(i)
+            return
+        } catch (_: Throwable) { }
+        openA11y()
+    }
+
     private fun openAppInfo() {
         try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
         catch (_: Throwable) { Toast.makeText(this, "افتح الإعدادات ثم التطبيقات ثم بوت تحدي نسك", Toast.LENGTH_LONG).show() }
@@ -54,19 +66,14 @@ class GuideActivity : Activity() {
         gate = intent?.getBooleanExtra("gate", false) == true
         Ui.bars(this, pal)
         steps = listOf(
-            Step("افتح إمكانية الوصول", "اضغط الزر، ثم اضغط على «بوت تحدي نسك» في القائمة.",
-                listOf("الخدمات المنزّلة", "بوت تحدي نسك   ◀ اضغط هنا", "خدمة أخرى"), 1,
-                "افتح الإعدادات", { openA11y() }),
-            Step("ستظهر رسالة", "هتظهر رسالة «إعداد مقيّد». اضغط «حسنًا» وارجع هنا.",
-                listOf("إعداد مقيّد", "لأمانك، هذا الإعداد غير متاح حاليًا", "[ حسنًا ]"), 2,
-                null, null),
-            Step("اسمح بالإعدادات المقيّدة", "اضغط الزر، ثم اضغط ⋮ فوق واختر «السماح بالإعدادات المقيّدة».",
-                listOf("معلومات التطبيق          ⋮", "السماح بالإعدادات المقيّدة   ◀", "إلغاء التثبيت"), 1,
-                "افتح معلومات التطبيق", { openAppInfo() },
-                "الزرار مش ظاهر؟ ارجع للخطوة ١ واضغط على «بوت تحدي نسك» مرة، بعدها ارجع هنا وهتلاقي ⋮ فوق."),
-            Step("شغّل الخدمة", "اضغط الزر، اختر «بوت تحدي نسك»، وشغّل المفتاح ووافق.",
-                listOf("بوت تحدي نسك", "[  ●  مفعّل  ]", "موافق"), 1,
-                "افتح الإعدادات", { openA11y() })
+            Step("افتح إمكانية الوصول", "اضغط الزر، وبعدها اضغط على «التطبيقات المثبتة» في الصفحة.",
+                R.drawable.guide_1, "افتح الإعدادات", { openA11y() }),
+            Step("اختر بوت تحدي نسك", "من قائمة «التطبيقات المثبتة» اضغط على «بوت تحدي نسك».",
+                R.drawable.guide_2, "افتح التطبيقات المثبتة", { openService() }),
+            Step("شغّل المفتاح", "في صفحة «بوت تحدي نسك» شغّل المفتاح الكبير لحد ما يبقى «قيد التشغيل»، ووافق على رسالة التأكيد.",
+                R.drawable.guide_3, "افتح بوت تحدي نسك", { openService() },
+                "ظهرت رسالة «إعداد مقيّد»؟ اضغط «حسنًا»، بعدها افتح «معلومات التطبيق» واضغط ⋮ فوق واختر «السماح بالإعدادات المقيّدة»، وارجع للمفتاح.",
+                "افتح معلومات التطبيق", { openAppInfo() })
         )
 
         val page = Ui.vbox(this)
@@ -89,7 +96,9 @@ class GuideActivity : Activity() {
 
         body = Ui.vbox(this)
         body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
-        page.addView(body, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        val sv = android.widget.ScrollView(this)
+        sv.addView(body)
+        page.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(page)
         render()
     }
@@ -133,19 +142,15 @@ class GuideActivity : Activity() {
         d.textAlignment = View.TEXT_ALIGNMENT_CENTER
         d.setPadding(0, 0, 0, Ui.dp(this, 16))
         c.addView(d)
-        // small mock of what the phone will show
-        val mock = Ui.vbox(this)
-        mock.background = Ui.bg(this, pal.soft, 18, pal.line)
-        mock.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10))
-        for ((i, l) in s.mock.withIndex()) {
-            val r = Ui.tv(this, l, 14.5f, if (i == s.hi) 0xFFFFFFFF.toInt() else pal.muted, i == s.hi)
-            r.gravity = Gravity.CENTER
-            r.textAlignment = View.TEXT_ALIGNMENT_CENTER
-            r.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10))
-            if (i == s.hi) r.background = Ui.bg(this, pal.primary, 12)
-            mock.addView(r)
-        }
-        c.addView(mock)
+        val iv = android.widget.ImageView(this)
+        iv.setImageResource(s.img)
+        iv.adjustViewBounds = true
+        iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        iv.background = Ui.bg(this, pal.soft, 12, pal.line)
+        iv.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3))
+        val ip = LinearLayout.LayoutParams(Ui.dp(this, 210), ViewGroup.LayoutParams.WRAP_CONTENT)
+        ip.gravity = Gravity.CENTER_HORIZONTAL
+        c.addView(iv, ip)
         if (s.btn != null && s.act != null) {
             val b = Ui.primaryButton(this, pal, s.btn, R.drawable.ic_check) { s.act.invoke() }
             b.textSize = 18f
@@ -159,6 +164,12 @@ class GuideActivity : Activity() {
             val h = Ui.tv(this, s.help, 12.5f, pal.muted)
             h.setPadding(0, Ui.dp(this, 14), 0, 0)
             c.addView(h)
+        }
+        if (s.btn2 != null && s.act2 != null) {
+            val b2 = Ui.outlineButton(this, pal, s.btn2) { s.act2.invoke() }
+            val bp2 = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            bp2.setMargins(0, Ui.dp(this, 10), 0, 0)
+            c.addView(b2, bp2)
         }
         val nav = Ui.hbox(this)
         nav.setPadding(0, Ui.dp(this, 18), 0, 0)
