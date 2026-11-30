@@ -41,6 +41,13 @@ class MainActivity : Activity() {
     }
 
     private lateinit var pill: LinearLayout
+    private lateinit var homePage: View
+    private lateinit var settingsPage: View
+    private lateinit var gateView: View
+    private lateinit var mainUi: View
+    private lateinit var gateStatus: TextView
+    private lateinit var speedCardView: LinearLayout
+    private val navLabels = ArrayList<TextView>()
     private lateinit var pillDot: View
     private lateinit var pillText: TextView
     private lateinit var headerSub: TextView
@@ -84,28 +91,46 @@ class MainActivity : Activity() {
         Ui.bars(this, pal)
         loadBankSize()
 
-        val page = Ui.vbox(this)
-        page.setBackgroundColor(pal.bg)
-        page.addView(buildHeader())
+        val fixV = buildFixCard()
+        val setupV = buildSetupCard()
+        val heroV = buildHeroCard()
+        val sessionV = buildSessionCard()
+        val teachV = buildTeachCard()
+        val reportV = buildReportCard()
+        val quickV = buildQuickRow()
+        val hdr = buildHeader()
 
-        val body = Ui.vbox(this)
-        body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 26))
-        body.addView(buildFixCard())
-        body.addView(buildSetupCard())
-        body.addView(buildHeroCard())
-        body.addView(buildSessionCard())
-        body.addView(buildTeachCard())
-        body.addView(buildReportCard())
-        body.addView(buildQuickRow())
-        page.addView(body)
+        fun pageOf(vararg vs: View): ScrollView {
+            val b = Ui.vbox(this)
+            b.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 26))
+            for (v in vs) b.addView(v)
+            val sv = ScrollView(this)
+            sv.setBackgroundColor(pal.bg)
+            sv.isFillViewport = true
+            sv.addView(b)
+            return sv
+        }
+        val homeV = buildHomeExtras()
+        homePage = pageOf(heroV, sessionV, homeV)
+        settingsPage = pageOf(buildSettingsLink(), fixV, setupV, buildSpeedHolder(), teachV, reportV, quickV)
 
-        val sv = ScrollView(this)
-        sv.setBackgroundColor(pal.bg)
-        sv.isFillViewport = true
-        sv.addView(page)
-        setContentView(sv)
+        gateView = buildGate()
+        val content = FrameLayout(this)
+        content.addView(homePage)
+        content.addView(settingsPage)
+        mainUi = Ui.vbox(this)
+        mainUi.setBackgroundColor(pal.bg)
+        mainUi.addView(hdr)
+        mainUi.addView(content, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        mainUi.addView(buildNavBar())
 
-        sv.post { Ui.staggerIn(body) }
+        val root = FrameLayout(this)
+        root.setBackgroundColor(pal.bg)
+        root.addView(mainUi, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(gateView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        showTab(0)
+        updateGate()
     }
 
     /** Question-library size, loaded once off the main thread, shown in the header. */
@@ -291,6 +316,7 @@ class MainActivity : Activity() {
         center.addView(ringCount)
         center.addView(ringGoal)
         ringFrame.addView(center, FrameLayout.LayoutParams(size, size))
+        row.gravity = Gravity.CENTER
         row.addView(ringFrame)
 
         // status + mini stats
@@ -313,7 +339,9 @@ class MainActivity : Activity() {
         minis.addView(gap, Ui.lp(Ui.dp(this, 8), 1))
         minis.addView(m2, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         info.addView(minis)
-        row.addView(info, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val lbl = Ui.tv(this, "حليت كام سؤال", 17f, pal.ink, true)
+        lbl.setPadding(Ui.dp(this, 18), 0, 0, 0)
+        row.addView(lbl)
         c.addView(row)
         return c
     }
@@ -441,7 +469,8 @@ class MainActivity : Activity() {
         // speed
         val l2 = Ui.tv(this, Loc.s("السرعة"), 13f, pal.muted, true)
         l2.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 8))
-        c.addView(l2)
+        speedCardView = Ui.card(this, pal)
+        speedCardView.addView(Ui.sectionTitle(this, pal, Loc.s("السرعة")))
         val seg = Ui.hbox(this)
         seg.background = Ui.bg(this, pal.soft, 16, pal.line)
         seg.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4))
@@ -459,7 +488,7 @@ class MainActivity : Activity() {
             speedViews.add(s)
             seg.addView(s, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        c.addView(seg)
+        speedCardView.addView(seg)
 
         // main action
         actionBtn = Ui.primaryButton(this, pal, Loc.s("ابدأ الحل"), R.drawable.ic_play) { onAction() }
@@ -497,13 +526,125 @@ class MainActivity : Activity() {
         return c
     }
 
+    private fun buildSpeedHolder(): View = speedCardView
+
+    private fun buildSettingsLink(): View {
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, Loc.s("إعدادات متقدمة")))
+        c.addView(Ui.sectionHint(this, pal, "المفاتيح، السلوك عند التوقف، وباقي الخيارات."))
+        val b = Ui.outlineButton(this, pal, "فتح الإعدادات المتقدمة", R.drawable.ic_gear) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        val bp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bp.setMargins(0, Ui.dp(this, 10), 0, 0)
+        b.layoutParams = bp
+        c.addView(b)
+        return c
+    }
+
+    private fun buildHomeExtras(): View {
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, Loc.s("إمكانية الوصول")))
+        val b = Ui.primaryButton(this, pal, Loc.s("تفعيل خدمة إمكانية الوصول"), R.drawable.ic_check) {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        val bp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bp.setMargins(0, Ui.dp(this, 10), 0, 0)
+        b.layoutParams = bp
+        c.addView(b)
+        return c
+    }
+
+    private fun showTab(i: Int) {
+        homePage.visibility = if (i == 0) View.VISIBLE else View.GONE
+        settingsPage.visibility = if (i == 1) View.VISIBLE else View.GONE
+        for ((k, t) in navLabels.withIndex()) {
+            t.setTextColor(if (k == i) pal.primary else pal.muted)
+            t.background = if (k == i) Ui.bg(this, pal.primarySoft, 16) else null
+        }
+    }
+
+    private fun buildNavBar(): View {
+        val bar = Ui.hbox(this)
+        bar.background = Ui.bg(this, pal.card, 0, pal.line)
+        bar.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 10))
+        bar.elevation = Ui.dp(this, 12).toFloat()
+        val names = listOf("الرئيسية", "الإعدادات")
+        for ((i, n) in names.withIndex()) {
+            val t = Ui.tv(this, n, 14.5f, pal.muted, true)
+            t.gravity = Gravity.CENTER
+            t.textAlignment = View.TEXT_ALIGNMENT_CENTER
+            t.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12))
+            t.isClickable = true
+            Ui.onTap(t, 200) { showTab(i) }
+            navLabels.add(t)
+            val p = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            p.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0)
+            bar.addView(t, p)
+        }
+        return bar
+    }
+
+    private fun gatePrefs() = getSharedPreferences("gate", MODE_PRIVATE)
+
+    private fun buildGate(): View {
+        val root = Ui.vbox(this)
+        root.setBackgroundColor(pal.bg)
+        root.gravity = Gravity.CENTER
+        root.setPadding(Ui.dp(this, 28), Ui.dp(this, 28), Ui.dp(this, 28), Ui.dp(this, 28))
+        root.isClickable = true
+        val title = Ui.tv(this, "بوت تحدي نسك", 26f, pal.ink, true)
+        title.gravity = Gravity.CENTER
+        title.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        root.addView(title)
+        val sub = Ui.tv(this, "اضغط الزر مرة واحدة لتثبيت التطبيق وتجهيزه.", 14f, pal.muted)
+        sub.gravity = Gravity.CENTER
+        sub.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        sub.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 28))
+        root.addView(sub)
+        val b = Ui.primaryButton(this, pal, "تثبيت التطبيق", R.drawable.ic_shield) {
+            gatePrefs().edit().putBoolean("tapped", true).apply()
+            try { if (!Reinstaller.busy) Reinstaller.fix(this) } catch (_: Throwable) {}
+        }
+        b.textSize = 22f
+        b.setPadding(Ui.dp(this, 20), Ui.dp(this, 30), Ui.dp(this, 20), Ui.dp(this, 30))
+        root.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        gateStatus = Ui.tv(this, "", 12.5f, pal.muted)
+        gateStatus.gravity = Gravity.CENTER
+        gateStatus.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        gateStatus.setPadding(0, Ui.dp(this, 16), 0, 0)
+        root.addView(gateStatus)
+        val skip = Ui.tv(this, "متابعة", 14f, pal.primary, true)
+        skip.gravity = Gravity.CENTER
+        skip.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        skip.setPadding(Ui.dp(this, 16), Ui.dp(this, 18), Ui.dp(this, 16), Ui.dp(this, 18))
+        skip.isClickable = true
+        Ui.onTap(skip, 300) {
+            gatePrefs().edit().putBoolean("done", true).apply()
+            updateGate()
+        }
+        root.addView(skip)
+        return root
+    }
+
+    /** The install screen shows until the user tapped install once and came back, or skipped, or the service is on. */
+    private fun updateGate() {
+        val sp = gatePrefs()
+        var done = sp.getBoolean("done", false)
+        if (!done && (serviceEnabled() || (sp.getBoolean("tapped", false) && !Reinstaller.busy))) {
+            sp.edit().putBoolean("done", true).apply()
+            done = true
+        }
+        gateView.visibility = if (done) View.GONE else View.VISIBLE
+        try { gateStatus.text = Reinstaller.status } catch (_: Throwable) {}
+    }
+
     private fun buildQuickRow(): View {
         val c = Ui.card(this, pal)
         val row = Ui.hbox(this)
         row.gravity = Gravity.CENTER
         data class Quick(val label: String, val icon: Int, val act: () -> Unit)
         val items = listOf(
-            Quick(Loc.s("الإعدادات"), R.drawable.ic_gear) { startActivity(Intent(this, SettingsActivity::class.java)) },
             Quick(Loc.s("الإحصائيات"), R.drawable.ic_chart) { startActivity(Intent(this, StatsActivity::class.java)) },
             Quick(Loc.s("الأكواد"), R.drawable.ic_key) { startActivity(Intent(this, CodesActivity::class.java)) },
             Quick(Loc.s("شارك التطبيق"), R.drawable.ic_share) { shareApp() },
@@ -539,6 +680,7 @@ class MainActivity : Activity() {
         super.onResume()
         store.appVisible = true
         try { Reinstaller.onResume(this) } catch (_: Throwable) {}
+        try { updateGate() } catch (_: Throwable) {}
         h.post(refresh)
         h.postDelayed({
             try {
@@ -655,10 +797,9 @@ class MainActivity : Activity() {
         val count = store.count
         val limit = store.limit.coerceAtLeast(1)
 
-        setupCard.visibility = if (enabled) View.GONE else View.VISIBLE
-        fixCard.visibility = if (enabled) View.GONE else View.VISIBLE
         try {
             fixStatus.text = Reinstaller.status.ifEmpty { "" }
+            gateStatus.text = Reinstaller.status
             fixStatus.visibility = if (Reinstaller.status.isEmpty()) View.GONE else View.VISIBLE
             fixBtn.isEnabled = !Reinstaller.busy
             fixBtn.alpha = if (Reinstaller.busy) 0.6f else 1f
@@ -689,7 +830,7 @@ class MainActivity : Activity() {
             shownProgress = p
             ring.setProgress(p, animate = true)
             ringCount.text = count.toString()
-            ringGoal.text = Loc.s("من") + " " + if (limit >= 9999) "∞" else limit.toString()
+            ringGoal.text = ""
         }
 
         val started = store.startedAt
