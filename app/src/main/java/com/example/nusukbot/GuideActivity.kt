@@ -133,6 +133,15 @@ class GuideActivity : Activity() {
         d.textAlignment = View.TEXT_ALIGNMENT_CENTER
         d.setPadding(0, 0, 0, Ui.dp(this, 16))
         c.addView(d)
+        val iv = android.widget.ImageView(this)
+        iv.setImageResource(R.drawable.guide_3)
+        iv.adjustViewBounds = true
+        iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+        iv.background = Ui.bg(this, pal.soft, 12, pal.line)
+        iv.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3))
+        val ip = LinearLayout.LayoutParams(Ui.dp(this, 220), ViewGroup.LayoutParams.WRAP_CONTENT)
+        ip.gravity = Gravity.CENTER_HORIZONTAL
+        c.addView(iv, ip)
         if (s.btn != null && s.act != null) {
             val b = Ui.primaryButton(this, pal, s.btn, R.drawable.ic_check) { s.act.invoke() }
             b.textSize = 18f
