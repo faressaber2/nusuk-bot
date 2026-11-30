@@ -1,0 +1,445 @@
+[
+  {
+    "id": 9557,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "كم صلاة تفضلها الصلاة في المسجد النبوي فيما سواه إلا المسجد الحرام؟"
+    ],
+    "a_ar": [
+      "ألف صلاة",
+      "1000 صلاة",
+      "١٠٠٠ صلاة"
+    ],
+    "must": [
+      "المسجد النبوي",
+      "صلاة"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1190"
+  },
+  {
+    "id": 9558,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما المسجد المستثنى من فضل الصلاة في المسجد النبوي على ألف صلاة؟"
+    ],
+    "a_ar": [
+      "المسجد الحرام"
+    ],
+    "must": [
+      "ألف",
+      "المستثنى"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1190"
+  },
+  {
+    "id": 9559,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما المساجد الثلاثة التي تشد إليها الرحال؟"
+    ],
+    "a_ar": [
+      "المسجد الحرام والمسجد النبوي والمسجد الأقصى"
+    ],
+    "must": [
+      "المساجد",
+      "الرحال"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1189"
+  },
+  {
+    "id": 9560,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "في أي يوم كان النبي يزور مسجد قباء كل أسبوع؟"
+    ],
+    "a_ar": [
+      "يوم السبت",
+      "السبت"
+    ],
+    "must": [
+      "قباء",
+      "يوم"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1193"
+  },
+  {
+    "id": 9561,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "كم ركعة كان النبي يصلي في مسجد قباء عند زيارته؟"
+    ],
+    "a_ar": [
+      "ركعتين",
+      "ركعتان",
+      "2"
+    ],
+    "must": [
+      "قباء",
+      "ركعة"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1194"
+  },
+  {
+    "id": 9562,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "كيف كان النبي يذهب إلى مسجد قباء؟"
+    ],
+    "a_ar": [
+      "ماشيا وراكبا",
+      "راكبا وماشيا"
+    ],
+    "must": [
+      "قباء",
+      "يذهب"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1194"
+  },
+  {
+    "id": 9563,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما وصف الموضع الواقع بين بيت النبي ومنبره؟"
+    ],
+    "a_ar": [
+      "روضة من رياض الجنة",
+      "الروضة الشريفة"
+    ],
+    "must": [
+      "بين",
+      "منبر"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1195"
+  },
+  {
+    "id": 9564,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "أين تقع الروضة التي وصفها النبي بأنها من رياض الجنة؟"
+    ],
+    "a_ar": [
+      "بين بيت النبي ومنبره",
+      "بين بيته ومنبره"
+    ],
+    "must": [
+      "الروضة",
+      "تقع"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1195"
+  },
+  {
+    "id": 9565,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "على ماذا يكون منبر النبي كما ورد في الحديث؟"
+    ],
+    "a_ar": [
+      "على حوضه",
+      "حوض النبي",
+      "الحوض"
+    ],
+    "must": [
+      "منبر",
+      "على"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/20",
+    "reference": "Sahih al-Bukhari 1196"
+  },
+  {
+    "id": 9566,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما اسم المدينة التي سماها النبي طابة؟"
+    ],
+    "a_ar": [
+      "المدينة المنورة",
+      "المدينة"
+    ],
+    "must": [
+      "طابة"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1872"
+  },
+  {
+    "id": 9567,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "من أي غزوة كان النبي عائدا حين قال عن المدينة هذه طابة؟"
+    ],
+    "a_ar": [
+      "غزوة تبوك",
+      "تبوك"
+    ],
+    "must": [
+      "طابة",
+      "غزوة"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1872"
+  },
+  {
+    "id": 9568,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما المدينة التي كان يقال لها يثرب؟"
+    ],
+    "a_ar": [
+      "المدينة المنورة",
+      "المدينة"
+    ],
+    "must": [
+      "يثرب"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1871"
+  },
+  {
+    "id": 9569,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "إلى أي مدينة يأرز الإيمان كما تأرز الحية إلى جحرها؟"
+    ],
+    "a_ar": [
+      "المدينة المنورة",
+      "المدينة"
+    ],
+    "must": [
+      "يأرز",
+      "الإيمان"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1876"
+  },
+  {
+    "id": 9570,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "بماذا شبه النبي المدينة في تنقية خبثها؟"
+    ],
+    "a_ar": [
+      "الكير",
+      "كير الحداد"
+    ],
+    "must": [
+      "المدينة",
+      "خبثها"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1883"
+  },
+  {
+    "id": 9571,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "كيف شبه النبي ذوبان من يكيد أهل المدينة؟"
+    ],
+    "a_ar": [
+      "ذوبان الملح في الماء",
+      "كما يذوب الملح في الماء"
+    ],
+    "must": [
+      "يكيد",
+      "المدينة"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1877"
+  },
+  {
+    "id": 9572,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "كم بابا تكون للمدينة عند محاولة الدجال دخولها في الحديث؟"
+    ],
+    "a_ar": [
+      "سبعة أبواب",
+      "سبعة",
+      "7",
+      "٧"
+    ],
+    "must": [
+      "المدينة",
+      "الدجال",
+      "بابا"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1879"
+  },
+  {
+    "id": 9573,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "كم ملكا يحرس كل باب من أبواب المدينة عند الدجال؟"
+    ],
+    "a_ar": [
+      "ملكان",
+      "اثنان",
+      "2",
+      "٢"
+    ],
+    "must": [
+      "ملك",
+      "باب",
+      "الدجال"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1879"
+  },
+  {
+    "id": 9574,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما المدينتان اللتان لا يدخلهما الدجال؟"
+    ],
+    "a_ar": [
+      "مكة المكرمة والمدينة المنورة",
+      "مكة والمدينة"
+    ],
+    "must": [
+      "المدينتان",
+      "الدجال"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1881"
+  },
+  {
+    "id": 9575,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "من يحرس أنقاب المدينة فلا يدخلها الطاعون ولا الدجال؟"
+    ],
+    "a_ar": [
+      "الملائكة"
+    ],
+    "must": [
+      "أنقاب",
+      "يحرس"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1880"
+  },
+  {
+    "id": 9576,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "إلى أي موضع دعا النبي أن تنقل حمى المدينة؟"
+    ],
+    "a_ar": [
+      "الجحفة"
+    ],
+    "must": [
+      "حمى",
+      "تنقل"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1889"
+  },
+  {
+    "id": 9577,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "أي قبيلة أرادت الانتقال قرب المسجد فقال النبي ألا تحتسبون آثاركم؟"
+    ],
+    "a_ar": [
+      "بنو سلمة",
+      "بني سلمة"
+    ],
+    "must": [
+      "آثاركم",
+      "قبيلة"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1887"
+  },
+  {
+    "id": 9578,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "من الصحابي الذي دعا أن تكون وفاته في بلد رسول الله؟"
+    ],
+    "a_ar": [
+      "عمر بن الخطاب",
+      "عمر"
+    ],
+    "must": [
+      "وفاته",
+      "بلد"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://sunnah.com/bukhari/29",
+    "reference": "Sahih al-Bukhari 1890"
+  }
+]
