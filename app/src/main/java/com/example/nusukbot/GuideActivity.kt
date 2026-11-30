@@ -9,28 +9,18 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
-/**
- * Wizard, one short step per screen: tap the bot in Accessibility, allow restricted settings in App info,
- * then turn the service on. As the first screen (gate) it can't be left until the service is on.
- */
+/** Service-enable screen: one sentence, the picture of the service page, one big button, one fallback line. Gate until the service is on. */
 class GuideActivity : Activity() {
 
     private lateinit var pal: Ui.Pal
     private var gate = false
-    private var step = 0
-
-    private class Step(
-        val title: String, val text: String, val img: Int,
-        val btn: String?, val act: (() -> Unit)?, val help: String? = null,
-        val btn2: String? = null, val act2: (() -> Unit)? = null
-    )
-
-    private lateinit var steps: List<Step>
-    private lateinit var body: LinearLayout
+    private lateinit var holder: LinearLayout
     private lateinit var doneBanner: TextView
 
     private fun serviceEnabled(): Boolean {
@@ -81,42 +71,91 @@ class GuideActivity : Activity() {
         pal = Ui.pal(this)
         gate = intent?.getBooleanExtra("gate", false) == true
         Ui.bars(this, pal)
-        steps = listOf(
-            Step("فعّل الخدمة", "اضغط الزر، وشغّل المفتاح لحد ما يبقى «قيد التشغيل»، ووافق على رسالة التأكيد.",
-                0, "افتح بوت تحدي نسك", { openService() },
-                "لو الصفحة ما فتحتش صح: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.")
-        )
 
         val page = Ui.vbox(this)
         page.setBackgroundColor(pal.bg)
-        val (frame, content) = Ui.header(this, pal)
-        if (!gate) content.addView(Ui.backRow(this) { finish() })
-        val ttl = Ui.tv(this, "دليل تفعيل الخدمة", 28f, 0xFFFFFFFF.toInt(), true)
-        Ui.dimaTitle(this, ttl)
-        content.addView(ttl)
-        content.addView(Ui.accentBar(this, pal))
-        page.addView(frame)
-
-        doneBanner = Ui.tv(this, "✔ الخدمة شغالة، كل شيء جاهز", 15f, 0xFFFFFFFF.toInt(), true)
-        doneBanner.gravity = Gravity.CENTER
-        doneBanner.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        doneBanner.background = Ui.bg(this, pal.green, 0)
-        doneBanner.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12))
-        doneBanner.visibility = View.GONE
-        page.addView(doneBanner)
-
-        body = Ui.vbox(this)
-        body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
-        val sv = android.widget.ScrollView(this)
-        sv.addView(body)
+        page.setPadding(0, Ui.dp(this, 36), 0, 0)
+        if (!gate) {
+            val br = Ui.backRow(this) { finish() }
+            val bp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            bp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0)
+            page.addView(br, bp)
+        }
+        holder = Ui.vbox(this)
+        holder.gravity = Gravity.CENTER_HORIZONTAL
+        holder.setPadding(Ui.dp(this, 24), Ui.dp(this, 12), Ui.dp(this, 24), Ui.dp(this, 28))
+        val sv = ScrollView(this)
+        sv.isFillViewport = true
+        sv.addView(holder)
         page.addView(sv, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(page)
-        render()
+        build()
+    }
+
+    private fun center(t: TextView): TextView {
+        t.gravity = Gravity.CENTER
+        t.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        return t
+    }
+
+    private fun build() {
+        holder.removeAllViews()
+
+        doneBanner = center(Ui.tv(this, "✔ الخدمة شغالة، كل شيء جاهز", 14f, pal.green, true))
+        doneBanner.background = Ui.bg(this, pal.greenSoft, 14)
+        doneBanner.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10))
+        doneBanner.visibility = View.GONE
+        val dp0 = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dp0.bottomMargin = Ui.dp(this, 14)
+        holder.addView(doneBanner, dp0)
+
+        val lead = center(Ui.tv(this, "شغّل المفتاح لحد ما يبقى «قيد التشغيل»، ووافق على رسالة التأكيد.", 21f, pal.ink, true))
+        Ui.dimaTitle(this, lead)
+        lead.setLineSpacing(0f, 1.25f)
+        val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.bottomMargin = Ui.dp(this, 18)
+        holder.addView(lead, lp)
+
+        val frame = LinearLayout(this)
+        frame.gravity = Gravity.CENTER
+        frame.background = Ui.bg(this, pal.card, 22, pal.line)
+        frame.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10))
+        val iv = ImageView(this)
+        iv.setImageResource(R.drawable.guide_3)
+        iv.adjustViewBounds = true
+        iv.scaleType = ImageView.ScaleType.FIT_CENTER
+        frame.addView(iv, LinearLayout.LayoutParams(Ui.dp(this, 190), ViewGroup.LayoutParams.WRAP_CONTENT))
+        val fp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        fp.bottomMargin = Ui.dp(this, 22)
+        holder.addView(frame, fp)
+
+        val b = Ui.primaryButton(this, pal, "افتح بوت تحدي نسك", R.drawable.ic_check) { openService() }
+        b.textSize = 18f
+        b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
+        holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val help = center(Ui.tv(this, "لو الصفحة ما فتحتش صح: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
+        help.setLineSpacing(0f, 1.3f)
+        val hp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        hp.topMargin = Ui.dp(this, 18)
+        holder.addView(help, hp)
+
+        Ui.applyFont(this, holder)
+        update()
+    }
+
+    private fun update() {
+        val on = serviceEnabled()
+        doneBanner.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) {
+            getSharedPreferences("gate", MODE_PRIVATE).edit().putBoolean("guide_done", true).apply()
+            if (gate) finish()
+        }
     }
 
     override fun onResume() {
         super.onResume()
-        if (::body.isInitialized) render()
+        if (::holder.isInitialized) update()
     }
 
     @Deprecated("gate")
@@ -126,65 +165,5 @@ class GuideActivity : Activity() {
             return
         }
         super.onBackPressed()
-    }
-
-    private fun render() {
-        val on = serviceEnabled()
-        doneBanner.visibility = if (on) View.VISIBLE else View.GONE
-        if (on) {
-            getSharedPreferences("gate", MODE_PRIVATE).edit().putBoolean("guide_done", true).apply()
-            if (gate) { finish(); return }
-        }
-        body.removeAllViews()
-        val s = steps[step]
-        val c = Ui.card(this, pal)
-        c.gravity = Gravity.CENTER_HORIZONTAL
-        val t = Ui.tv(this, s.title, 24f, pal.ink, true)
-        t.gravity = Gravity.CENTER
-        t.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        t.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6))
-        c.addView(t)
-        val d = Ui.tv(this, s.text, 16f, pal.ink)
-        d.gravity = Gravity.CENTER
-        d.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        d.setPadding(0, 0, 0, Ui.dp(this, 16))
-        c.addView(d)
-        val iv = android.widget.ImageView(this)
-        iv.setImageResource(R.drawable.guide_3)
-        iv.adjustViewBounds = true
-        iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        iv.background = Ui.bg(this, pal.soft, 12, pal.line)
-        iv.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3))
-        val ip = LinearLayout.LayoutParams(Ui.dp(this, 220), ViewGroup.LayoutParams.WRAP_CONTENT)
-        ip.gravity = Gravity.CENTER_HORIZONTAL
-        c.addView(iv, ip)
-        if (s.btn != null && s.act != null) {
-            val b = Ui.primaryButton(this, pal, s.btn, R.drawable.ic_check) { s.act.invoke() }
-            b.textSize = 18f
-            b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
-            val bp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            bp.setMargins(0, Ui.dp(this, 20), 0, 0)
-            b.layoutParams = bp
-            c.addView(b)
-        }
-        if (s.help != null) {
-            val h = Ui.tv(this, s.help, 12.5f, pal.muted)
-            h.setPadding(0, Ui.dp(this, 14), 0, 0)
-            c.addView(h)
-        }
-        if (s.btn2 != null && s.act2 != null) {
-            val b2 = Ui.outlineButton(this, pal, s.btn2) { s.act2.invoke() }
-            val bp2 = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            bp2.setMargins(0, Ui.dp(this, 10), 0, 0)
-            c.addView(b2, bp2)
-        }
-        if (!gate) {
-            val fin = Ui.outlineButton(this, pal, "إغلاق") { finish() }
-            val fp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            fp.setMargins(0, Ui.dp(this, 14), 0, 0)
-            c.addView(fin, fp)
-        }
-        body.addView(c)
-        Ui.applyFont(this, body)
     }
 }
