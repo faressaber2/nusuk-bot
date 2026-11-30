@@ -19,6 +19,7 @@ import android.widget.Toast
 class GuideActivity : Activity() {
 
     private lateinit var pal: Ui.Pal
+    private var step = 0
     private var gate = false
     private lateinit var holder: LinearLayout
     private lateinit var doneBanner: TextView
@@ -77,6 +78,7 @@ class GuideActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        step = savedInstanceState?.getInt("guide_step", 0)?.coerceIn(0, 3) ?: 0
         pal = Ui.pal(this)
         gate = intent?.getBooleanExtra("gate", false) == true
         Ui.bars(this, pal)
@@ -118,37 +120,32 @@ class GuideActivity : Activity() {
         dp0.bottomMargin = Ui.dp(this, 14)
         holder.addView(doneBanner, dp0)
 
-        val lead = center(Ui.tv(this, "شغّل المفتاح لحد ما يبقى «قيد التشغيل»، ووافق على رسالة التأكيد.", 21f, pal.ink, true))
+        val lead = center(Ui.tv(this, "خطوة ${step + 1} من ٤", 21f, pal.ink, true))
         Ui.dimaTitle(this, lead)
-        lead.setLineSpacing(0f, 1.25f)
         val lp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.bottomMargin = Ui.dp(this, 18)
+        lp.bottomMargin = Ui.dp(this, 12)
         holder.addView(lead, lp)
 
-        val frame = LinearLayout(this)
-        frame.gravity = Gravity.CENTER
-        frame.background = Ui.bg(this, pal.card, 22, pal.line)
-        frame.setPadding(Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10), Ui.dp(this, 10))
         val iv = ImageView(this)
-        iv.setImageResource(R.drawable.guide_3)
+        val encoded = assets.open("step_${step + 1}.b64").bufferedReader().use { it.readText() }
+        val imageBytes = android.util.Base64.decode(encoded, android.util.Base64.DEFAULT)
+        iv.setImageBitmap(android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size))
+        iv.contentDescription = "شرح الخطوة ${step + 1} من ٤"
         iv.adjustViewBounds = true
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
-        frame.addView(iv, LinearLayout.LayoutParams(Ui.dp(this, 190), ViewGroup.LayoutParams.WRAP_CONTENT))
-        val fp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        fp.bottomMargin = Ui.dp(this, 22)
-        holder.addView(frame, fp)
+        val ip = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        ip.bottomMargin = Ui.dp(this, 16)
+        holder.addView(iv, ip)
 
-        val steps = Ui.tv(this, "بعد ما الإعدادات تفتح:\n١) اضغط «التطبيقات المثبتة»\n٢) اختار «بوت تحدي نسك»\n٣) شغّل المفتاح وأكّد", 15f, pal.ink, true)
-        steps.gravity = Gravity.CENTER
-        steps.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        steps.setLineSpacing(0f, 1.45f)
-        steps.background = Ui.bg(this, pal.greenSoft, 14)
-        steps.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14))
-        val sp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        sp.bottomMargin = Ui.dp(this, 14)
-        holder.addView(steps, sp)
-
-        val b = Ui.primaryButton(this, pal, "افتح بوت تحدي نسك", R.drawable.ic_check) { openService() }
+        val b = Ui.primaryButton(this, pal, "فهمت", R.drawable.ic_check) {
+            if (step < 3) {
+                step++
+                build()
+                (holder.parent as? ScrollView)?.post { (holder.parent as? ScrollView)?.smoothScrollTo(0, 0) }
+            } else {
+                openService()
+            }
+        }
         b.textSize = 18f
         b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
         holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -170,6 +167,11 @@ class GuideActivity : Activity() {
             getSharedPreferences("gate", MODE_PRIVATE).edit().putBoolean("guide_done", true).apply()
             if (gate) finish()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt("guide_step", step)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onResume() {
