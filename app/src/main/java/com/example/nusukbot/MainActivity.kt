@@ -610,6 +610,19 @@ class MainActivity : Activity() {
             p.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0)
             bar.addView(t, p)
         }
+        val tg = Ui.tv(this, if (pal.dark) "☀" else "☾", 22f, pal.primary, true)
+        tg.gravity = Gravity.CENTER
+        tg.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        tg.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8))
+        tg.background = Ui.bg(this, pal.primarySoft, 16)
+        tg.isClickable = true
+        Ui.onTap(tg, 300) {
+            Ui.setTheme(this, if (Ui.isDark(this)) 1 else 2)
+            recreate()
+        }
+        val tp = Ui.lp(Ui.dp(this, 56), ViewGroup.LayoutParams.WRAP_CONTENT)
+        tp.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0)
+        bar.addView(tg, tp)
         return bar
     }
 
