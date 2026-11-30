@@ -64,7 +64,8 @@ jobs:
           $APKSIGNER verify $APK
 
       - name: Name the APK
-        run: cp app/build/outputs/apk/release/app-release.apk nusuk-bot.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk nusuk-bot.apk
           cp installer/build/outputs/apk/release/installer-release.apk nusuk-installer.apk
 
       - name: Move the latest tag to this commit
