@@ -7,18 +7,21 @@ android {
     namespace = "com.example.nusukbot"
     compileSdk = 34
 
-    // Fixed signing key: every build is signed the same way, so new versions install over old ones.
+    // Release signing key comes from CI secrets (never from the repo). Without them the release APK stays unsigned and CI fails.
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("release") {
+            val ks = System.getenv("KEYSTORE_PATH")
+            if (ks != null && file(ks).exists()) {
+                storeFile = file(ks)
+                storePassword = System.getenv("KEY_PASSWORD")
+                keyAlias = "nusuk"
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
         }
     }
 
     defaultConfig {
-        applicationId = "com.example.nusukbot"
+        applicationId = "dev.faressaber.nusukbot"
         minSdk = 24
         targetSdk = 34
         versionCode = 15
@@ -28,6 +31,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            isDebuggable = false
+            if (System.getenv("KEYSTORE_PATH") != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     kotlinOptions {
