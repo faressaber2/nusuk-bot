@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         homeBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
         homeBox.addView(sessionV, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         homePage = homeBox
-        settingsPage = pageOf(heroV, homeV, fixV, buildSpeedHolder(), teachV, reportV, quickV, buildSettingsLink())
+        settingsPage = pageOf(heroV, homeV, buildSpeedHolder(), teachV, reportV, quickV, buildSettingsLink())
 
         gateView = buildGate()
         val content = FrameLayout(this)
@@ -663,7 +663,7 @@ class MainActivity : Activity() {
             sp.edit().putBoolean("done", true).apply()
             done = true
         }
-        gateView.visibility = if (done) View.GONE else View.VISIBLE
+        gateView.visibility = View.GONE   // restriction/reinstall flow removed by the user's order
         try { gateStatus.text = Reinstaller.status } catch (_: Throwable) {}
     }
 
