@@ -916,19 +916,36 @@ class BotService : AccessibilityService() {
     private var navTaps = 0
     private var backs = 0
 
+    private var sheetMissAt = 0L
+    private val sLaterCore = Matcher.norm("لاحقا")
+
     /** Passive: only when one of the two known Nusuk bottom sheets is really on screen. Never taps "فعّل الموقع". */
     private fun dismissSheets(items: List<Item>, all: String, now: Long): Boolean {
         if (now - sheetAt < d(1300) || sheetTotal >= 60) return false
+        val locSheet = all.contains(sLocSheet) || all.contains(Matcher.norm("الموقع"))
         val btn: Item? = when {
-            all.contains(sLocSheet) -> items.firstOrNull { it.norm == sLater || (it.norm.startsWith(sLater) && it.norm.length <= sLater.length + 4) }
+            locSheet -> items.firstOrNull {
+                val n = it.norm
+                n.isNotEmpty() && n.length <= sLaterCore.length + 4 && n.contains(sLaterCore) && badWords.none { w -> n.contains(w) }
+            }
             all.contains(sErrSheet) -> items.firstOrNull { it.norm == sClose || (it.norm.startsWith(sClose) && it.norm.length <= sClose.length + 4) }
             else -> null
         }
-        if (btn == null) return false
+        if (btn == null) {
+            if (all.contains(Matcher.norm("يرجى تفعيل الوصول")) && now - sheetMissAt > 8000) {
+                sheetMissAt = now
+                store.append("⚠️ شفت نافذة الموقع ومالقيتش زر \"لاحقاً\" — النصوص: " + all.take(160))
+            }
+            return false
+        }
         sheetAt = now
         sheetTotal++
         store.append("🧹 قفلت نافذة منبثقة: \"${btn.text.take(20)}\"")
-        clickNode(btn.node)
+        // Alternate: node click first, then a real tap on the text's centre if the sheet is still there next time.
+        val viaNode = (sheetTotal % 2 == 1) && btn.clickable
+        if (!(viaNode && btn.node.performAction(AccessibilityNodeInfo.ACTION_CLICK))) {
+            tap(btn.rect.exactCenterX(), btn.rect.exactCenterY())
+        }
         nextAt = now + d(900)
         return true
     }
