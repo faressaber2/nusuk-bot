@@ -214,6 +214,16 @@ class Bank(private val entries: List<Entry>) {
             }
         }
         if (cands.isEmpty()) {
+            if (guess) {
+                // Loose fallback: take the library's closest answer even if it only partly matches an option.
+                var bi = -1; var bo = -1; var bt = 0.0; var bs = 0.0
+                for ((idx, s) in scored) {
+                    if (s < threshold || s < best.second - 0.12) break
+                    val (ti, top, second) = chooseOption(idx, opts, ots)
+                    if (top >= 0.4 && top - second >= 0.1 && top > bt) { bi = idx; bo = ti; bt = top; bs = s }
+                }
+                if (bi >= 0) return Decision.Pick(bo, entries[bi].id, bt, true)
+            }
             return Decision.Unsure("الإجابة مش موجودة بين الخيارات")
         }
         // The best-matching question's own answer is missing: a look-alike question's answer may still be
