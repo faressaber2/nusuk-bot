@@ -31,6 +31,7 @@ android {
         manifest.srcFile("AndroidManifest.xml")
         java.setSrcDirs(listOf("src"))
         assets.setSrcDirs(listOf("assets"))
+        res.setSrcDirs(listOf("res"))
     }
 
     compileOptions {
