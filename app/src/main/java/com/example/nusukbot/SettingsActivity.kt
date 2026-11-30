@@ -52,6 +52,7 @@ class SettingsActivity : Activity() {
         val body = Ui.vbox(this)
         body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
         body.addView(buildThemeCard())
+        body.addView(buildGuideCard())
         body.addView(buildLimitCard().also { it.visibility = View.GONE })
         body.addView(buildSpeedCard().also { it.visibility = View.GONE })
         body.addView(buildKeysCard())
@@ -92,6 +93,20 @@ class SettingsActivity : Activity() {
         sub.setPadding(0, Ui.dp(this, 4), 0, 0)
         content.addView(sub)
         return frame
+    }
+
+    private fun buildGuideCard(): View {
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, "دليل تفعيل الخدمة"))
+        c.addView(Ui.sectionHint(this, pal, "خطوات مصورة بالكلام لتفعيل إمكانية الوصول وفك الإعدادات المقيّدة."))
+        val b = Ui.outlineButton(this, pal, "فتح الدليل", R.drawable.ic_help) {
+            startActivity(Intent(this, GuideActivity::class.java))
+        }
+        val bp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bp.setMargins(0, Ui.dp(this, 10), 0, 0)
+        b.layoutParams = bp
+        c.addView(b)
+        return c
     }
 
     private fun buildThemeCard(): View {
