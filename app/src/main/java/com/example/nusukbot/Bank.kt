@@ -31,13 +31,14 @@ class Bank(private val entries: List<Entry>) {
                 }
             } catch (_: Exception) {}
             val list = ArrayList<Entry>()
+            val madinahIds = setOf(2152, 2153, 2162, 2163, 2164, 2177, 2222, 2273, 2363, 2369, 2370, 700, 761, 760, 842, 8238, 8245, 7188, 849)
             for (name in names) {
-                if (madinahOnly && name != "questions_extra15.json") continue
                 try {
                     val txt = ctx.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
                     val arr = JSONArray(txt)
                     for (i in 0 until arr.length()) {
                         val o = arr.getJSONObject(i)
+                        if (madinahOnly && o.optString("category") != "madinah" && o.getInt("id") !in madinahIds) continue
                         list.add(
                             Entry(
                                 o.getInt("id"),
