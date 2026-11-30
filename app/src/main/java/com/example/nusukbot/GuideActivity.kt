@@ -59,6 +59,8 @@ class GuideActivity : Activity() {
             tries.add(withHighlight(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilityInstalledServiceActivity")))
         } else {
             tries.add(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, flat))
+            // Unverified outside Samsung: harmless if the activity is missing or not exported (we just fall through).
+            tries.add(withHighlight(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilityInstalledServiceActivity")))
         }
         tries.add(withHighlight(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
         for (i in tries) {
@@ -143,7 +145,7 @@ class GuideActivity : Activity() {
         b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
         holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val help = center(Ui.tv(this, "لو الصفحة ما فتحتش على البوت: الإعدادات ← إمكانية الوصول ← (التطبيقات المثبتة أو الخدمات المنزّلة) ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
+        val help = center(Ui.tv(this, "لو الصفحة ما فتحتش على التطبيقات المثبتة: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة (أو الخدمات المنزّلة) ← بوت تحدي نسك ← فعّل المفتاح. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
         help.setLineSpacing(0f, 1.3f)
         val hp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         hp.topMargin = Ui.dp(this, 18)
