@@ -31,7 +31,7 @@ jobs:
       - name: Build release APK
         env:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Check the APK (package, not debuggable, signed)
         run: |
@@ -42,7 +42,27 @@ jobs:
           ! $AAPT dump xmltree $APK AndroidManifest.xml | grep -q "debuggable.*0xffffffff"
           $APKSIGNER verify $APK
 
+      - name: Build the installer APK (bundles the bot APK)
+        env:
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p installer/assets
+          cp app/build/outputs/apk/release/app-release.apk installer/assets/nusuk-bot.apk
+          gradle :installer:assembleRelease --no-daemon
+
+      - name: Check the installer APK
+        run: |
+          APK=installer/build/outputs/apk/release/installer-release.apk
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          $AAPT dump badging $APK | grep -q "package: name='dev.faressaber.nusukinstaller'"
+          ! $AAPT dump xmltree $APK AndroidManifest.xml | grep -q "debuggable.*0xffffffff"
+          unzip -l $APK | grep -q "assets/nusuk-bot.apk"
+          $APKSIGNER verify $APK
+
       - uses: actions/upload-artifact@v4
         with:
           name: nusuk-bot-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            installer/build/outputs/apk/release/installer-release.apk
