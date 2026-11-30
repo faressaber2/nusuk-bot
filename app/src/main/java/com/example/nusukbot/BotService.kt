@@ -329,6 +329,8 @@ class BotService : AccessibilityService() {
         curRoot = root
         val state = classify(items, all)
         watchTransition(state, now)
+        if (state != ST_UNKNOWN) { navTaps = 0; backs = 0 }
+        if (dismissSheets(items, all, now)) return
 
         if (store.autoKeys && !refill && state == ST_DOORS) {
             val k = keyCount(items)
@@ -899,6 +901,89 @@ class BotService : AccessibilityService() {
         return true
     }
 
+    // ---- blockers: sheets we know, then a general "read the screen, dismiss, go back to main" recovery ----
+    private val sLocSheet = Matcher.norm("فعّل الموقع")
+    private val sLater = Matcher.norm("لاحقاً")
+    private val sErrSheet = Matcher.norm("حدث خطأ")
+    private val sClose = Matcher.norm("إغلاق")
+    private var sheetAt = 0L
+    private var sheetTotal = 0
+    private val dismissWords = listOf("إغلاق", "لاحقاً", "ليس الآن", "تخطي", "حسناً", "رفض", "تم", "أغلق", "لا شكراً", "إخفاء", "x", "×", "✕", "✖").map { Matcher.norm(it) }
+    private val closeIconDesc = listOf("close", "dismiss", "إغلاق").map { Matcher.norm(it) }
+    private var recoverAt = 0L
+    private var recoverTotal = 0
+    private val recoverCount = HashMap<String, Int>()
+    private var navTaps = 0
+    private var backs = 0
+
+    /** Passive: only when one of the two known Nusuk bottom sheets is really on screen. Never taps "فعّل الموقع". */
+    private fun dismissSheets(items: List<Item>, all: String, now: Long): Boolean {
+        if (now - sheetAt < d(1300) || sheetTotal >= 60) return false
+        val btn: Item? = when {
+            all.contains(sLocSheet) -> items.firstOrNull { it.norm == sLater || (it.norm.startsWith(sLater) && it.norm.length <= sLater.length + 4) }
+            all.contains(sErrSheet) -> items.firstOrNull { it.norm == sClose || (it.norm.startsWith(sClose) && it.norm.length <= sClose.length + 4) }
+            else -> null
+        }
+        if (btn == null) return false
+        sheetAt = now
+        sheetTotal++
+        store.append("🧹 قفلت نافذة منبثقة: \"${btn.text.take(20)}\"")
+        clickNode(btn.node)
+        nextAt = now + d(900)
+        return true
+    }
+
+    /**
+     * Quiz elements not found for a few seconds: (1) dismiss a blocking popup with a dismiss-type button only,
+     * (2) if on another Nusuk tab, tap the play tab, (3) as a last resort press Back (max 2). Everything is capped.
+     */
+    private fun recover(items: List<Item>, now: Long): Boolean {
+        if (now - recoverAt < d(1800)) return true
+        if (recoverTotal >= 30) return false
+        // 1. dismiss-type button of a popup
+        val dis = items.firstOrNull { x ->
+            val n = x.norm
+            n.isNotEmpty() && n.length <= 14 && (recoverCount[n] ?: 0) < 4 &&
+                badWords.none { w -> n.contains(w) } && guardWords.none { w -> n.contains(w) } &&
+                dismissWords.any { w -> w.isNotEmpty() && (n == w || (w.length >= 4 && n.startsWith(w) && n.length <= w.length + 4)) }
+        } ?: items.firstOrNull { x ->
+            x.clickable && x.norm.isNotEmpty() && x.norm.length <= 8 && (recoverCount[x.norm] ?: 0) < 4 &&
+                closeIconDesc.any { w -> x.norm == w }
+        }
+        if (dis != null) {
+            recoverCount[dis.norm] = (recoverCount[dis.norm] ?: 0) + 1
+            recoverTotal++
+            recoverAt = now
+            store.append("🧹 الشاشة مش معروفة — قفلت \"${dis.text.take(20)}\"")
+            clickNode(dis.node)
+            nextAt = now + d(1200)
+            return true
+        }
+        // 2. wrong tab: go back to the play tab (bottom bar only)
+        val screenH = resources.displayMetrics.heightPixels
+        val tab = items.firstOrNull { (it.norm == sPlayTab) && it.rect.centerY() > screenH * 0.78 }
+        if (tab != null && navTaps < 4) {
+            navTaps++
+            recoverTotal++
+            recoverAt = now
+            store.append("↩️ مش في الشاشة الرئيسية — برجع لخانة \"${tab.text.take(12)}\"")
+            clickNode(tab.node)
+            nextAt = now + d(1800)
+            return true
+        }
+        // 3. last resort: Back (may leave Nusuk; the leave-Nusuk stop then catches it)
+        if (now - unknownSince > 9000 && backs < 2) {
+            backs++
+            recoverTotal++
+            recoverAt = now
+            store.append("↩️ برجع للخلف (${backs}/2)")
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            nextAt = now + d(1800)
+            return true
+        }
+        return false
+    }
+
     // ---- smart fallback: read the screen and tap a button whose meaning moves the flow forward ----
     private val goodWords = listOf(
         "ابدأ التحدي", "بدء التحدي", "افتح الباب", "العب مرة", "متابعة", "التالي", "حسنا", "موافق", "فهمت", "تم", "ابدأ", "العب"
@@ -965,8 +1050,9 @@ class BotService : AccessibilityService() {
                 return
             }
         }
+        if (now - unknownSince > 2500 && recover(items, now)) return
         if (now - unknownSince > 4000 && smartTap(items)) return
-        if (now - unknownSince > 15000) {
+        if (now - unknownSince > 22000) {
             stop("شاشة مش معروفة في نسك (اتسجلت تفاصيلها تحت)", items)
         }
     }
@@ -1011,6 +1097,11 @@ class BotService : AccessibilityService() {
         latSamples = 0
         smartCount.clear()
         smartTotal = 0
+        recoverCount.clear()
+        recoverTotal = 0
+        sheetTotal = 0
+        navTaps = 0
+        backs = 0
     }
 
     private fun dump(items: List<Item>): String =
