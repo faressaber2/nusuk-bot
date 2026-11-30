@@ -40,8 +40,15 @@ object Ui {
         val grey: Int
     )
 
-    fun isDark(c: Context): Boolean =
-        (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    /** Theme choice: 0 = follow system (default), 1 = light, 2 = dark. */
+    fun theme(c: Context): Int = try { c.applicationContext.getSharedPreferences("bot", Context.MODE_PRIVATE).getInt("theme", 0) } catch (_: Throwable) { 0 }
+    fun setTheme(c: Context, t: Int) { try { c.applicationContext.getSharedPreferences("bot", Context.MODE_PRIVATE).edit().putInt("theme", t).apply() } catch (_: Throwable) {} }
+
+    fun isDark(c: Context): Boolean = when (theme(c)) {
+        1 -> false
+        2 -> true
+        else -> (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    }
 
     fun pal(c: Context): Pal = if (isDark(c)) Pal(
         dark = true,
@@ -153,17 +160,28 @@ object Ui {
     /** Bundled Tajawal (OFL). Falls back to the system font if the asset can not load. */
     fun font(c: Context, bold: Boolean): Typeface {
         try {
-            if (fReg == null) fReg = Typeface.createFromAsset(c.applicationContext.assets, "fonts/Tajawal-Regular.ttf")
-            if (fBold == null) fBold = Typeface.createFromAsset(c.applicationContext.assets, "fonts/Tajawal-Bold.ttf")
+            if (fReg == null) fReg = Typeface.createFromAsset(c.applicationContext.assets, "fonts/Cairo-Regular.ttf")
+            if (fBold == null) fBold = Typeface.createFromAsset(c.applicationContext.assets, "fonts/Cairo-Bold.ttf")
         } catch (_: Throwable) {}
         val f = if (bold) fBold else fReg
         return f ?: Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
+    private var fDima: Typeface? = null
+
+    /** Dima Naskh (GPL, see assets/fonts/GPL.txt), used for big titles only. */
+    fun dimaTitle(c: Context, v: TextView) {
+        v.tag = "dima"
+        try {
+            if (fDima == null) fDima = Typeface.createFromAsset(c.applicationContext.assets, "fonts/dima-naskh-arabic.ttf")
+        } catch (_: Throwable) {}
+        fDima?.let { v.typeface = it }
+    }
+
     /** Apply the bundled font to every text view under [v], keeping bold where it was bold. */
     fun applyFont(c: Context, v: View) {
         try {
-            if (v is TextView) v.typeface = font(c, v.typeface?.isBold == true)
+            if (v is TextView && v.tag != "dima") v.typeface = font(c, v.typeface?.isBold == true)
             if (v is ViewGroup) for (i in 0 until v.childCount) applyFont(c, v.getChildAt(i))
         } catch (_: Throwable) {}
     }
