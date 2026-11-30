@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <!-- Lets the installer see whether the bot is installed (Android 11+ package visibility) -->
+    <queries>
+        <package android:name="dev.faressaber.nusukbot" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:label="مُثبّت بوت نسك"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+        <activity
+            android:name="dev.faressaber.nusukinstaller.MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name="dev.faressaber.nusukinstaller.InstallReceiver"
+            android:exported="false" />
+    </application>
+</manifest>
