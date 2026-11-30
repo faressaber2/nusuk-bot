@@ -66,14 +66,9 @@ class GuideActivity : Activity() {
         gate = intent?.getBooleanExtra("gate", false) == true
         Ui.bars(this, pal)
         steps = listOf(
-            Step("افتح إمكانية الوصول", "اضغط الزر، وبعدها اضغط على «التطبيقات المثبتة» في الصفحة.",
-                R.drawable.guide_1, "افتح الإعدادات", { openA11y() }),
-            Step("اختر بوت تحدي نسك", "من قائمة «التطبيقات المثبتة» اضغط على «بوت تحدي نسك».",
-                R.drawable.guide_2, "افتح التطبيقات المثبتة", { openService() }),
-            Step("شغّل المفتاح", "في صفحة «بوت تحدي نسك» شغّل المفتاح الكبير لحد ما يبقى «قيد التشغيل»، ووافق على رسالة التأكيد.",
-                R.drawable.guide_3, "افتح بوت تحدي نسك", { openService() },
-                "ظهرت رسالة «إعداد مقيّد»؟ اضغط «حسنًا»، بعدها افتح «معلومات التطبيق» واضغط ⋮ فوق واختر «السماح بالإعدادات المقيّدة»، وارجع للمفتاح.",
-                "افتح معلومات التطبيق", { openAppInfo() })
+            Step("فعّل الخدمة", "اضغط الزر، وشغّل المفتاح لحد ما يبقى «قيد التشغيل»، ووافق على رسالة التأكيد.",
+                0, "افتح بوت تحدي نسك", { openService() },
+                "لو الصفحة ما فتحتش صح: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.")
         )
 
         val page = Ui.vbox(this)
@@ -128,10 +123,6 @@ class GuideActivity : Activity() {
         val s = steps[step]
         val c = Ui.card(this, pal)
         c.gravity = Gravity.CENTER_HORIZONTAL
-        val count = Ui.tv(this, "خطوة ${step + 1} من ${steps.size}", 13f, pal.muted, true)
-        count.gravity = Gravity.CENTER
-        count.textAlignment = View.TEXT_ALIGNMENT_CENTER
-        c.addView(count)
         val t = Ui.tv(this, s.title, 24f, pal.ink, true)
         t.gravity = Gravity.CENTER
         t.textAlignment = View.TEXT_ALIGNMENT_CENTER
@@ -142,15 +133,6 @@ class GuideActivity : Activity() {
         d.textAlignment = View.TEXT_ALIGNMENT_CENTER
         d.setPadding(0, 0, 0, Ui.dp(this, 16))
         c.addView(d)
-        val iv = android.widget.ImageView(this)
-        iv.setImageResource(s.img)
-        iv.adjustViewBounds = true
-        iv.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        iv.background = Ui.bg(this, pal.soft, 12, pal.line)
-        iv.setPadding(Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3), Ui.dp(this, 3))
-        val ip = LinearLayout.LayoutParams(Ui.dp(this, 210), ViewGroup.LayoutParams.WRAP_CONTENT)
-        ip.gravity = Gravity.CENTER_HORIZONTAL
-        c.addView(iv, ip)
         if (s.btn != null && s.act != null) {
             val b = Ui.primaryButton(this, pal, s.btn, R.drawable.ic_check) { s.act.invoke() }
             b.textSize = 18f
@@ -171,22 +153,12 @@ class GuideActivity : Activity() {
             bp2.setMargins(0, Ui.dp(this, 10), 0, 0)
             c.addView(b2, bp2)
         }
-        val nav = Ui.hbox(this)
-        nav.setPadding(0, Ui.dp(this, 18), 0, 0)
-        if (step > 0) {
-            val back = Ui.outlineButton(this, pal, "السابق") { step--; render() }
-            val bp = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            bp.setMargins(0, 0, Ui.dp(this, 8), 0)
-            nav.addView(back, bp)
-        }
-        if (step < steps.size - 1) {
-            val next = Ui.outlineButton(this, pal, "رجعت، التالي") { step++; render() }
-            nav.addView(next, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        } else if (!gate) {
+        if (!gate) {
             val fin = Ui.outlineButton(this, pal, "إغلاق") { finish() }
-            nav.addView(fin, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val fp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            fp.setMargins(0, Ui.dp(this, 14), 0, 0)
+            c.addView(fin, fp)
         }
-        c.addView(nav)
         body.addView(c)
         Ui.applyFont(this, body)
     }
