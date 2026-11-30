@@ -769,9 +769,9 @@ class MainActivity : Activity() {
                 if (info != null && Ui.alive(this) && UpdateChecker.isNewer(this, info)) {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("فيه تحديث جديد")
-                        .setMessage("نسخة أحدث من التطبيق جاهزة. بعد التحميل افتح الإشعار عشان تثبتها.")
-                        .setPositiveButton("تحميل") { _, _ ->
-                            try { UpdateChecker.download(this, info) } catch (_: Exception) {
+                        .setMessage("نسخة أحدث من التطبيق جاهزة. هتتنزل وتتثبت من جوه التطبيق نفسه.")
+                        .setPositiveButton("تحديث") { _, _ ->
+                            try { Reinstaller.fix(this) } catch (_: Throwable) {
                                 Toast.makeText(this, Loc.s("حصل خطأ مؤقت. جرّب تاني."), Toast.LENGTH_SHORT).show()
                             }
                         }
