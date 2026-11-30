@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private lateinit var pillDot: View
     private lateinit var pillText: TextView
     private lateinit var setupCard: LinearLayout
+    private lateinit var fixStatus: TextView
     private lateinit var teachCard: LinearLayout
     private var shownTeach: String? = null
     private lateinit var statusDot: View
@@ -270,6 +271,11 @@ class MainActivity : Activity() {
     private fun buildSetupCard(): View {
         setupCard = card()
         setupCard.background = bg(0xFFFFF7E0.toInt(), 18, 0xFFF1D98A.toInt())
+        setupCard.addView(button(Reinstaller.LABEL, PRIMARY, 0xFFFFFFFF.toInt()) {
+            Reinstaller.fix(this)
+        })
+        fixStatus = tv(Reinstaller.SUBTITLE, 12f, INK, false)
+        setupCard.addView(fixStatus)
         setupCard.addView(tv(Loc.s("خطوة واحدة قبل البدء"), 16f, INK, true))
         val d = tv(
             "فعّل خدمة إمكانية الوصول ليتمكن البوت من قراءة شاشة نسك. على أندرويد 13+ لو الزر رمادي: " +
@@ -635,6 +641,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        try { Reinstaller.onResume(this) } catch (_: Throwable) {}
         store.appVisible = true
         h.post(refresh)
         h.postDelayed({
@@ -744,6 +751,7 @@ class MainActivity : Activity() {
         val limit = store.limit.coerceAtLeast(1)
 
         setupCard.visibility = if (enabled) View.GONE else View.VISIBLE
+        try { fixStatus.text = Reinstaller.status.ifEmpty { Reinstaller.SUBTITLE } } catch (_: Throwable) {}
         setDot(pillDot, if (enabled) GREEN else RED)
         pillText.text = if (enabled) "الخدمة مفعّلة" else "الخدمة متوقفة"
 
