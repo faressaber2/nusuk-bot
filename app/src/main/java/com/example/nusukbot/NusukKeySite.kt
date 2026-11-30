@@ -27,8 +27,8 @@ object NusukKeySite {
     private fun post(path: String, body: String): Pair<Int, String> {
         val c = URL(BASE + path).openConnection() as HttpURLConnection
         c.requestMethod = "POST"
-        c.connectTimeout = 10000
-        c.readTimeout = 15000
+        c.connectTimeout = 6000
+        c.readTimeout = 10000
         c.setRequestProperty("Content-Type", "application/json")
         c.setRequestProperty("User-Agent", UA)
         c.setRequestProperty("Origin", BASE)

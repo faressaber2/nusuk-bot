@@ -604,6 +604,7 @@ class MainActivity : Activity() {
         store.limit = n
         store.pkg = pkg
         store.begin()
+        try { CodeApi.prefetchAsync(this) } catch (_: Throwable) {}
         if (pkg.isNotEmpty()) {
             val li = packageManager.getLaunchIntentForPackage(pkg)
             if (li != null) startActivity(li)
