@@ -140,12 +140,22 @@ class GuideActivity : Activity() {
         fp.bottomMargin = Ui.dp(this, 22)
         holder.addView(frame, fp)
 
+        val steps = Ui.tv(this, "بعد ما الإعدادات تفتح:\n١) اضغط «التطبيقات المثبتة»\n٢) اختار «بوت تحدي نسك»\n٣) شغّل المفتاح وأكّد", 15f, pal.ink, true)
+        steps.gravity = Gravity.CENTER
+        steps.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        steps.setLineSpacing(0f, 1.45f)
+        steps.background = Ui.bg(this, pal.greenSoft, 14)
+        steps.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14))
+        val sp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        sp.bottomMargin = Ui.dp(this, 14)
+        holder.addView(steps, sp)
+
         val b = Ui.primaryButton(this, pal, "افتح بوت تحدي نسك", R.drawable.ic_check) { openService() }
         b.textSize = 18f
         b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
         holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val help = center(Ui.tv(this, "لو الصفحة ما فتحتش على التطبيقات المثبتة: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة (أو الخدمات المنزّلة) ← بوت تحدي نسك ← فعّل المفتاح. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
+        val help = center(Ui.tv(this, "لو الإعدادات ما فتحتش: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة (أو الخدمات المنزّلة) ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
         help.setLineSpacing(0f, 1.3f)
         val hp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         hp.topMargin = Ui.dp(this, 18)
