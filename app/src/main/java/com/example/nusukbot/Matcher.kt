@@ -34,23 +34,29 @@ object Matcher {
     }
 
     private val gramCache = HashMap<String, Set<String>>()
+    private val gramPool = HashMap<String, String>()
 
     /** Trigram sets are rebuilt for every bank entry on every question; remember them (bounded). */
     private fun grams(s: String): Set<String> {
         synchronized(gramCache) {
             gramCache[s]?.let { return it }
             val g = buildGrams(s)
-            if (gramCache.size > 60000) gramCache.clear()
+            if (gramCache.size > 120000) gramCache.clear()
             gramCache[s] = g
             return g
         }
     }
 
+    fun warm(s: String) { grams(s) }
+
     private fun buildGrams(s: String): Set<String> {
         val t = " $s "
         if (t.length < 3) return setOf(t)
         val out = HashSet<String>()
-        for (i in 0..t.length - 3) out.add(t.substring(i, i + 3))
+        for (i in 0..t.length - 3) {
+            val g = t.substring(i, i + 3)
+            out.add(gramPool.getOrPut(g) { g })   // share identical trigram strings to keep memory small
+        }
         return out
     }
 

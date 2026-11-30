@@ -60,6 +60,11 @@ class Bank(private val entries: List<Entry>) {
 
     private val negE: List<Boolean> = entries.map { e -> e.qAr.any { Matcher.isNegated(it) } }
 
+    init {
+        // Build the trigram sets for every library question now (while the service starts) so the first question is not slow.
+        try { for (e in entries) for (x in e.qAr) Matcher.warm(x) } catch (_: Throwable) {}
+    }
+
     private fun qScore(idx: Int, q: String, qt: Set<String>, arabic: Boolean, neg: Boolean = false): Double {
         val e = entries[idx]
         if (!arabic) return Matcher.dice(q, e.qEn)
@@ -154,7 +159,8 @@ class Bank(private val entries: List<Entry>) {
         val qt = Matcher.content(q)
         val ots = opts.map { Matcher.content(it) }
 
-        val scored = entries.indices.map { it to qScore(it, q, qt, arabic, Matcher.isNegated(q)) }.sortedByDescending { it.second }
+        val qNeg = Matcher.isNegated(q)   // once per question, not once per library entry
+        val scored = entries.indices.map { it to qScore(it, q, qt, arabic, qNeg) }.sortedByDescending { it.second }
         if (scored.isEmpty()) return Decision.Unsure("المكتبة فاضية")
         val best = scored[0]
         val threshold = if (arabic) 0.55 else 0.8
