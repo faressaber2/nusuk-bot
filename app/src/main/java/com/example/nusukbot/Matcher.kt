@@ -33,7 +33,20 @@ object Matcher {
         return r.replace(spaces, " ").trim()
     }
 
+    private val gramCache = HashMap<String, Set<String>>()
+
+    /** Trigram sets are rebuilt for every bank entry on every question; remember them (bounded). */
     private fun grams(s: String): Set<String> {
+        synchronized(gramCache) {
+            gramCache[s]?.let { return it }
+            val g = buildGrams(s)
+            if (gramCache.size > 60000) gramCache.clear()
+            gramCache[s] = g
+            return g
+        }
+    }
+
+    private fun buildGrams(s: String): Set<String> {
         val t = " $s "
         if (t.length < 3) return setOf(t)
         val out = HashSet<String>()
