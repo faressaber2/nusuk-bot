@@ -48,6 +48,7 @@ class CodesActivity : Activity() {
         val (header, hContent) = Ui.header(this, pal)
         hContent.addView(Ui.backRow(this) { finish() })
         hContent.addView(Ui.tv(this, Loc.s("تبادل الأكواد"), 25f, 0xFFFFFFFF.toInt(), true))
+        hContent.addView(Ui.accentBar(this, pal))
         val hSub = Ui.tv(this, Loc.s("انشر كودك وخد كود من حد تاني"), 12.5f, 0xCCFFFFFF.toInt())
         hSub.setPadding(0, Ui.dp(this, 4), 0, 0)
         hContent.addView(hSub)

@@ -83,6 +83,7 @@ class SettingsActivity : Activity() {
         val (frame, content) = Ui.header(this, pal)
         content.addView(Ui.backRow(this) { finish() })
         content.addView(Ui.tv(this, "الإعدادات", 25f, 0xFFFFFFFF.toInt(), true))
+        content.addView(Ui.accentBar(this, pal))
         val sub = Ui.tv(this, "كل حاجة بتتحفظ فورًا. عدد الأسئلة والسرعة بيتقفلوا أثناء الحل.", 12.5f, 0xCCFFFFFF.toInt())
         sub.setPadding(0, Ui.dp(this, 4), 0, 0)
         content.addView(sub)

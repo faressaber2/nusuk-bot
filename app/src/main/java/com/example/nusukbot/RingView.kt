@@ -17,6 +17,9 @@ class RingView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         set(v) { field = v; invalidate() }
     var progressColor = 0xFF0C6B49.toInt()
         set(v) { field = v; invalidate() }
+    /** Optional two-color sweep gradient for the progress arc; overrides progressColor. */
+    var gradientColors: IntArray? = null
+        set(v) { field = v; invalidate() }
 
     private var shown = 0f
     private var target = 0f
@@ -61,6 +64,16 @@ class RingView @JvmOverloads constructor(context: Context, attrs: AttributeSet? 
         track.color = trackColor
         prog.strokeWidth = sw
         prog.color = progressColor
+        val grad = gradientColors
+        if (grad != null) {
+            val sg = android.graphics.SweepGradient(width / 2f, height / 2f, grad, null)
+            val m = android.graphics.Matrix()
+            m.setRotate(-90f, width / 2f, height / 2f)
+            sg.setLocalMatrix(m)
+            prog.shader = sg
+        } else {
+            prog.shader = null
+        }
         canvas.drawArc(rect, 0f, 360f, false, track)
         if (shown > 0f) canvas.drawArc(rect, -90f, 360f * shown, false, prog)
     }

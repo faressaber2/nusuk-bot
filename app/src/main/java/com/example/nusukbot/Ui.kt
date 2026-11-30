@@ -80,10 +80,56 @@ object Ui {
         return g
     }
 
-    fun primaryGrad(c: Context, pal: Pal, radiusDp: Int = 18): GradientDrawable {
+    fun primaryGrad(c: Context, pal: Pal, radiusDp: Int = 20): GradientDrawable {
         val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(pal.primaryMid, pal.primaryDark))
         g.cornerRadius = dp(c, radiusDp).toFloat()
         return g
+    }
+
+    /** Gold accent bar used under header titles. */
+    fun accentBar(c: Context, pal: Pal): View {
+        val v = View(c)
+        v.background = bg(c, pal.gold, 999)
+        val p = lp(dp(c, 44), dp(c, 4))
+        p.setMargins(0, dp(c, 10), 0, 0)
+        v.layoutParams = p
+        return v
+    }
+
+    /** App mark: rounded gradient tile with the crescent icon. */
+    fun logoTile(c: Context, pal: Pal, sizeDp: Int = 48): FrameLayout {
+        val f = FrameLayout(c)
+        val g = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0x33FFFFFF, 0x11FFFFFF))
+        g.cornerRadius = dp(c, 16).toFloat()
+        g.setStroke(dp(c, 1), 0x40FFFFFF)
+        f.background = g
+        val iv = android.widget.ImageView(c)
+        iv.setImageResource(R.drawable.ic_moon)
+        iv.setColorFilter(0xFFFFFFFF.toInt())
+        val ip = FrameLayout.LayoutParams(dp(c, sizeDp / 2), dp(c, sizeDp / 2), Gravity.CENTER)
+        f.addView(iv, ip)
+        f.layoutParams = lp(dp(c, sizeDp), dp(c, sizeDp))
+        return f
+    }
+
+    /** Tonal circle with a tinted icon, used for quick actions. */
+    fun tonalIcon(c: Context, pal: Pal, res: Int, sizeDp: Int = 44): FrameLayout {
+        val f = FrameLayout(c)
+        f.background = bg(c, pal.primarySoft, 999)
+        val iv = android.widget.ImageView(c)
+        iv.setImageResource(res)
+        iv.setColorFilter(pal.primary)
+        f.addView(iv, FrameLayout.LayoutParams(dp(c, sizeDp / 2), dp(c, sizeDp / 2), Gravity.CENTER))
+        f.layoutParams = lp(dp(c, sizeDp), dp(c, sizeDp))
+        return f
+    }
+
+    /** Springy selection feedback for segmented controls. */
+    fun selectFX(v: View) {
+        v.scaleX = 0.88f
+        v.scaleY = 0.88f
+        v.animate().scaleX(1f).scaleY(1f).setDuration(280)
+            .setInterpolator(android.view.animation.OvershootInterpolator(3f)).start()
     }
 
     fun ripple(base: GradientDrawable, color: Int = 0x24000000): RippleDrawable =
@@ -119,12 +165,15 @@ object Ui {
 
     fun card(c: Context, pal: Pal): LinearLayout {
         val v = vbox(c)
-        v.background = bg(c, pal.card, 22, pal.line)
-        v.setPadding(dp(c, 18), dp(c, 18), dp(c, 18), dp(c, 18))
+        v.background = bg(c, pal.card, 24, pal.line)
+        v.setPadding(dp(c, 20), dp(c, 20), dp(c, 20), dp(c, 20))
         val p = lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.setMargins(0, 0, 0, dp(c, 14))
+        p.setMargins(0, 0, 0, dp(c, 16))
         v.layoutParams = p
-        v.elevation = dp(c, if (pal.dark) 0 else 2).toFloat()
+        v.elevation = dp(c, if (pal.dark) 0 else 3).toFloat()
+        if (Build.VERSION.SDK_INT >= 28 && !pal.dark) {
+            v.outlineSpotShadowColor = withAlpha(0xFF06422D.toInt(), 0x1F)
+        }
         return v
     }
 
@@ -143,13 +192,14 @@ object Ui {
 
     // ---------------------------------------------------------------- buttons
 
-    /** Small press-in scale so every tap feels alive. */
+    /** Small press-in scale with a springy release so every tap feels alive. */
     fun pressFX(v: View) {
         v.setOnTouchListener { view, e ->
             when (e.action) {
-                MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).start()
+                MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90).start()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(140).start()
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(260)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.5f)).start()
             }
             false
         }

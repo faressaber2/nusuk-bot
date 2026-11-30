@@ -131,25 +131,32 @@ class MainActivity : Activity() {
         val (frame, content) = Ui.header(this, pal)
 
         val row = Ui.hbox(this)
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.addView(Ui.logoTile(this, pal))
         val titles = Ui.vbox(this)
-        titles.addView(Ui.tv(this, Loc.s("بوت تحدي نسك"), 27f, 0xFFFFFFFF.toInt(), true))
+        titles.setPadding(Ui.dp(this, 14), 0, 0, 0)
+        titles.addView(Ui.tv(this, Loc.s("بوت تحدي نسك"), 26f, 0xFFFFFFFF.toInt(), true))
         headerSub = Ui.tv(this, Loc.s("باب السيرة النبوية — حل سريع وآمن"), 12.5f, 0xCCFFFFFF.toInt())
-        headerSub.setPadding(0, Ui.dp(this, 4), 0, 0)
+        headerSub.setPadding(0, Ui.dp(this, 3), 0, 0)
         titles.addView(headerSub)
         updateHeaderSub()
         row.addView(titles, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
         pill = Ui.hbox(this)
-        pill.background = Ui.ripple(Ui.bg(this, 0x26FFFFFF, 20), 0x33FFFFFF)
+        pill.background = Ui.ripple(Ui.bg(this, 0x24FFFFFF, 20, 0x38FFFFFF), 0x33FFFFFF)
         pill.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
         pill.isClickable = true
         pill.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         pillDot = Ui.dot(this, pal.grey)
-        pillText = Ui.tv(this, "", 12f, 0xFFFFFFFF.toInt(), true)
+        pillText = Ui.tv(this, "", 11.5f, 0xFFFFFFFF.toInt(), true)
         pill.addView(pillDot)
         pill.addView(pillText)
-        row.addView(pill)
         content.addView(row)
+        content.addView(Ui.accentBar(this, pal))
+        val pillRow = Ui.hbox(this)
+        pillRow.setPadding(0, Ui.dp(this, 14), 0, 0)
+        pillRow.addView(pill)
+        content.addView(pillRow)
         return frame
     }
 
@@ -158,31 +165,46 @@ class MainActivity : Activity() {
         fixCard = Ui.vbox(this)
         val g = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xFFD9A52B.toInt(), 0xFFB9890F.toInt())
+            intArrayOf(0xFF0B4A33.toInt(), 0xFF052A1D.toInt())
         )
-        g.cornerRadius = Ui.dp(this, 22).toFloat()
+        g.cornerRadius = Ui.dp(this, 24).toFloat()
+        g.setStroke(Ui.dp(this, 1), pal.gold)
         fixCard.background = g
-        fixCard.setPadding(Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18), Ui.dp(this, 18))
+        fixCard.setPadding(Ui.dp(this, 20), Ui.dp(this, 20), Ui.dp(this, 20), Ui.dp(this, 20))
         val p = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        p.setMargins(0, 0, 0, Ui.dp(this, 14))
+        p.setMargins(0, 0, 0, Ui.dp(this, 16))
         fixCard.layoutParams = p
-        fixCard.elevation = Ui.dp(this, 3).toFloat()
+        fixCard.elevation = Ui.dp(this, 4).toFloat()
 
-        val title = Ui.tv(this, "الزر الرمادي؟", 17f, 0xFFFFFFFF.toInt(), true)
-        Ui.iconOn(title, this, R.drawable.ic_shield, 0xFFFFFFFF.toInt(), 8)
-        fixCard.addView(title)
-        val sub = Ui.tv(this, Reinstaller.SUBTITLE, 12.5f, 0xEFFFFFFF.toInt())
-        sub.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12))
-        fixCard.addView(sub)
+        val titleRow = Ui.hbox(this)
+        val shieldWrap = Ui.tonalIcon(this, pal, R.drawable.ic_shield, 40)
+        (shieldWrap.background as android.graphics.drawable.GradientDrawable).setColor(Ui.withAlpha(pal.gold, 0x2E))
+        titleRow.addView(shieldWrap)
+        val titleCol = Ui.vbox(this)
+        titleCol.setPadding(Ui.dp(this, 12), 0, 0, 0)
+        titleCol.addView(Ui.tv(this, "الزر الرمادي؟", 16.5f, 0xFFFFFFFF.toInt(), true))
+        val sub = Ui.tv(this, Reinstaller.SUBTITLE, 12f, 0xD9FFFFFF.toInt())
+        sub.setPadding(0, Ui.dp(this, 2), 0, 0)
+        titleCol.addView(sub)
+        titleRow.addView(titleCol, Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        fixCard.addView(titleRow)
 
-        fixBtn = Ui.tv(this, Reinstaller.LABEL, 15.5f, 0xFF6D4C05.toInt(), true)
+        fixBtn = Ui.tv(this, Reinstaller.LABEL, 15.5f, 0xFF3D2E05.toInt(), true)
         fixBtn.gravity = Gravity.CENTER
         fixBtn.textAlignment = View.TEXT_ALIGNMENT_CENTER
         fixBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 14), Ui.dp(this, 16), Ui.dp(this, 14))
-        fixBtn.background = Ui.ripple(Ui.bg(this, 0xFFFFFFFF.toInt(), 16), 0x33000000)
+        val fb = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFFE3B754.toInt(), 0xFFC28E10.toInt())
+        )
+        fb.cornerRadius = Ui.dp(this, 16).toFloat()
+        fixBtn.background = Ui.ripple(fb, 0x33000000)
         fixBtn.isClickable = true
         Ui.pressFX(fixBtn)
         fixBtn.setOnClickListener { Reinstaller.fix(this) }
+        val fp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        fp.setMargins(0, Ui.dp(this, 14), 0, 0)
+        fixBtn.layoutParams = fp
         fixCard.addView(fixBtn)
 
         fixStatus = Ui.tv(this, "", 12f, 0xFFFFFFFF.toInt())
@@ -250,10 +272,11 @@ class MainActivity : Activity() {
 
         // progress ring with the count inside
         val ringFrame = FrameLayout(this)
-        val size = Ui.dp(this, 118)
+        val size = Ui.dp(this, 126)
         ring = RingView(this)
+        ring.strokeDp = 12f
         ring.trackColor = pal.soft
-        ring.progressColor = pal.primary
+        ring.gradientColors = intArrayOf(pal.primaryMid, pal.green, pal.primaryMid)
         ringFrame.addView(ring, FrameLayout.LayoutParams(size, size))
         val center = Ui.vbox(this)
         center.gravity = Gravity.CENTER
@@ -486,16 +509,13 @@ class MainActivity : Activity() {
         for ((idx, q) in items.withIndex()) {
             val cell = Ui.vbox(this)
             cell.gravity = Gravity.CENTER
-            cell.background = Ui.ripple(Ui.bg(this, pal.soft, 16), Ui.withAlpha(pal.primary, 0x24))
-            cell.setPadding(Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 10))
-            val iv = android.widget.ImageView(this)
-            iv.setImageResource(q.icon)
-            iv.setColorFilter(pal.primary)
-            cell.addView(iv, Ui.lp(Ui.dp(this, 24), Ui.dp(this, 24)))
+            cell.background = Ui.ripple(Ui.bg(this, pal.soft, 18), Ui.withAlpha(pal.primary, 0x24))
+            cell.setPadding(Ui.dp(this, 4), Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 12))
+            cell.addView(Ui.tonalIcon(this, pal, q.icon))
             val lb = Ui.tv(this, q.label, 10.5f, pal.ink, true)
             lb.gravity = Gravity.CENTER
             lb.textAlignment = View.TEXT_ALIGNMENT_CENTER
-            lb.setPadding(0, Ui.dp(this, 6), 0, 0)
+            lb.setPadding(0, Ui.dp(this, 8), 0, 0)
             cell.addView(lb)
             cell.isClickable = true
             Ui.pressFX(cell)
@@ -601,11 +621,13 @@ class MainActivity : Activity() {
     private fun applySpeed() {
         val s = store.speed
         if (s == shownSpeed) return
+        val changed = shownSpeed >= 0
         shownSpeed = s
         for ((i, v) in speedViews.withIndex()) {
             if (i == s) {
                 v.background = Ui.ripple(Ui.bg(this, pal.primary, 13), 0x33FFFFFF)
                 v.setTextColor(0xFFFFFFFF.toInt())
+                if (changed) Ui.selectFX(v)
             } else {
                 v.background = null
                 v.setTextColor(pal.muted)

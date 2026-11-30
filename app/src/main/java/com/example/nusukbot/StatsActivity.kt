@@ -81,6 +81,7 @@ class StatsActivity : Activity() {
         val (header, hContent) = Ui.header(this, pal)
         hContent.addView(Ui.backRow(this) { finish() })
         hContent.addView(Ui.tv(this, "الإحصائيات", 25f, 0xFFFFFFFF.toInt(), true))
+        hContent.addView(Ui.accentBar(this, pal))
         val hSub = Ui.tv(this, "المحلول والدقة والمفاتيح، وسجل كل جلسة", 12.5f, 0xCCFFFFFF.toInt())
         hSub.setPadding(0, Ui.dp(this, 4), 0, 0)
         hContent.addView(hSub)
