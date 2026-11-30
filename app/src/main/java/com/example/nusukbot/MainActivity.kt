@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private lateinit var pillDot: View
     private lateinit var pillText: TextView
     private lateinit var headerSub: TextView
+    private lateinit var accCard: LinearLayout
     private lateinit var fixCard: LinearLayout
     private lateinit var fixBtn: TextView
     private lateinit var fixStatus: TextView
@@ -111,8 +112,14 @@ class MainActivity : Activity() {
             return sv
         }
         val homeV = buildHomeExtras()
-        homePage = pageOf(heroV, sessionV, homeV)
-        settingsPage = pageOf(buildSettingsLink(), fixV, setupV, buildSpeedHolder(), teachV, reportV, quickV)
+        accCard = homeV as LinearLayout
+        // Home: one big card only. Progress ring, accessibility button, status and the rest live in settings.
+        val homeBox = Ui.vbox(this)
+        homeBox.setBackgroundColor(pal.bg)
+        homeBox.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
+        homeBox.addView(sessionV, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        homePage = homeBox
+        settingsPage = pageOf(heroV, homeV, fixV, buildSpeedHolder(), teachV, reportV, quickV, buildSettingsLink())
 
         gateView = buildGate()
         val content = FrameLayout(this)
@@ -120,7 +127,6 @@ class MainActivity : Activity() {
         content.addView(settingsPage)
         mainUi = Ui.vbox(this)
         mainUi.setBackgroundColor(pal.bg)
-        mainUi.addView(hdr)
         mainUi.addView(content, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         mainUi.addView(buildNavBar())
 
@@ -444,11 +450,24 @@ class MainActivity : Activity() {
 
     private fun buildSessionCard(): View {
         val c = Ui.card(this, pal)
-        c.addView(Ui.sectionTitle(this, pal, Loc.s("إعداد الجلسة")))
+        c.gravity = Gravity.CENTER
+        c.setPadding(Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22), Ui.dp(this, 22))
+        val bigTitle = Ui.tv(this, Loc.s("ابدأ حل التحدي"), 28f, pal.ink, true)
+        Ui.dimaTitle(this, bigTitle)
+        bigTitle.gravity = Gravity.CENTER
+        bigTitle.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        c.addView(bigTitle)
+        val bigSub = Ui.tv(this, Loc.s("اختر عدد الأسئلة واضغط ابدأ، والبوت يحل لك باب السيرة."), 14f, pal.muted)
+        bigSub.gravity = Gravity.CENTER
+        bigSub.textAlignment = View.TEXT_ALIGNMENT_CENTER
+        bigSub.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 26))
+        c.addView(bigSub)
 
         // question limit
-        val l1 = Ui.tv(this, Loc.s("عدد الأسئلة"), 13f, pal.muted, true)
-        l1.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 8))
+        val l1 = Ui.tv(this, Loc.s("عدد الأسئلة"), 15f, pal.muted, true)
+        l1.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10))
+        l1.gravity = Gravity.CENTER
+        l1.textAlignment = View.TEXT_ALIGNMENT_CENTER
         c.addView(l1)
         val limRow = Ui.hbox(this)
         limitInput = Ui.field(this, pal)
@@ -463,10 +482,10 @@ class MainActivity : Activity() {
                 if (n != null && n >= 1 && !store.running) store.limit = n
             }
         })
-        limitInput.textSize = 18f
+        limitInput.textSize = 22f
         limitInput.setTypeface(limitInput.typeface, Typeface.BOLD)
         limitInput.gravity = Gravity.CENTER
-        limRow.addView(limitInput, Ui.lp(Ui.dp(this, 84), ViewGroup.LayoutParams.WRAP_CONTENT))
+        limRow.addView(limitInput, Ui.lp(Ui.dp(this, 96), ViewGroup.LayoutParams.WRAP_CONTENT))
         for (n in listOf(10, 50, 100, 9999)) {
             val chip = Ui.chip(this, pal, if (n >= 9999) Loc.s("تلقائي") else n.toString()) { limitInput.setText(n.toString()) }
             val p = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -501,10 +520,10 @@ class MainActivity : Activity() {
 
         // main action
         actionBtn = Ui.primaryButton(this, pal, Loc.s("ابدأ الحل"), R.drawable.ic_play) { onAction() }
-        actionBtn.textSize = 17f
-        actionBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 17), Ui.dp(this, 16), Ui.dp(this, 17))
+        actionBtn.textSize = 22f
+        actionBtn.setPadding(Ui.dp(this, 16), Ui.dp(this, 30), Ui.dp(this, 16), Ui.dp(this, 30))
         val ap = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        ap.setMargins(0, Ui.dp(this, 18), 0, 0)
+        ap.setMargins(0, Ui.dp(this, 30), 0, 0)
         actionBtn.layoutParams = ap
         c.addView(actionBtn)
 
@@ -687,6 +706,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (Ui.isDark(this) != pal.dark) { recreate(); return }
         store.appVisible = true
         try { Reinstaller.onResume(this) } catch (_: Throwable) {}
         try { updateGate() } catch (_: Throwable) {}
@@ -801,6 +821,7 @@ class MainActivity : Activity() {
 
     private fun render() {
         val enabled = serviceEnabled()
+        try { accCard.visibility = if (enabled) View.GONE else View.VISIBLE } catch (_: Throwable) {}
         val running = store.running
         val status = store.status
         val count = store.count
