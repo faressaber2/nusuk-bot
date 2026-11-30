@@ -1,26 +1,5 @@
 [
   {
-    "id": 9557,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "كم صلاة تفضلها الصلاة في المسجد النبوي فيما سواه إلا المسجد الحرام؟"
-    ],
-    "a_ar": [
-      "ألف صلاة",
-      "1000 صلاة",
-      "١٠٠٠ صلاة"
-    ],
-    "must": [
-      "المسجد النبوي",
-      "صلاة"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/20",
-    "reference": "Sahih al-Bukhari 1190"
-  },
-  {
     "id": 9558,
     "q_en": "",
     "a_en": "",
@@ -38,66 +17,6 @@
     "category": "madinah",
     "source": "https://sunnah.com/bukhari/20",
     "reference": "Sahih al-Bukhari 1190"
-  },
-  {
-    "id": 9559,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "ما المساجد الثلاثة التي تشد إليها الرحال؟"
-    ],
-    "a_ar": [
-      "المسجد الحرام والمسجد النبوي والمسجد الأقصى"
-    ],
-    "must": [
-      "المساجد",
-      "الرحال"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/20",
-    "reference": "Sahih al-Bukhari 1189"
-  },
-  {
-    "id": 9560,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "في أي يوم كان النبي يزور مسجد قباء كل أسبوع؟"
-    ],
-    "a_ar": [
-      "يوم السبت",
-      "السبت"
-    ],
-    "must": [
-      "قباء",
-      "يوم"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/20",
-    "reference": "Sahih al-Bukhari 1193"
-  },
-  {
-    "id": 9561,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "كم ركعة كان النبي يصلي في مسجد قباء عند زيارته؟"
-    ],
-    "a_ar": [
-      "ركعتين",
-      "ركعتان",
-      "2"
-    ],
-    "must": [
-      "قباء",
-      "ركعة"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/20",
-    "reference": "Sahih al-Bukhari 1194"
   },
   {
     "id": 9562,
@@ -118,46 +37,6 @@
     "category": "madinah",
     "source": "https://sunnah.com/bukhari/20",
     "reference": "Sahih al-Bukhari 1194"
-  },
-  {
-    "id": 9563,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "ما وصف الموضع الواقع بين بيت النبي ومنبره؟"
-    ],
-    "a_ar": [
-      "روضة من رياض الجنة",
-      "الروضة الشريفة"
-    ],
-    "must": [
-      "بين",
-      "منبر"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/20",
-    "reference": "Sahih al-Bukhari 1195"
-  },
-  {
-    "id": 9564,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "أين تقع الروضة التي وصفها النبي بأنها من رياض الجنة؟"
-    ],
-    "a_ar": [
-      "بين بيت النبي ومنبره",
-      "بين بيته ومنبره"
-    ],
-    "must": [
-      "الروضة",
-      "تقع"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/20",
-    "reference": "Sahih al-Bukhari 1195"
   },
   {
     "id": 9565,
@@ -181,25 +60,6 @@
     "reference": "Sahih al-Bukhari 1196"
   },
   {
-    "id": 9566,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "ما اسم المدينة التي سماها النبي طابة؟"
-    ],
-    "a_ar": [
-      "المدينة المنورة",
-      "المدينة"
-    ],
-    "must": [
-      "طابة"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/29",
-    "reference": "Sahih al-Bukhari 1872"
-  },
-  {
     "id": 9567,
     "q_en": "",
     "a_en": "",
@@ -218,25 +78,6 @@
     "category": "madinah",
     "source": "https://sunnah.com/bukhari/29",
     "reference": "Sahih al-Bukhari 1872"
-  },
-  {
-    "id": 9568,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "ما المدينة التي كان يقال لها يثرب؟"
-    ],
-    "a_ar": [
-      "المدينة المنورة",
-      "المدينة"
-    ],
-    "must": [
-      "يثرب"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/29",
-    "reference": "Sahih al-Bukhari 1871"
   },
   {
     "id": 9569,
@@ -384,25 +225,6 @@
     "reference": "Sahih al-Bukhari 1880"
   },
   {
-    "id": 9576,
-    "q_en": "",
-    "a_en": "",
-    "q_ar": [
-      "إلى أي موضع دعا النبي أن تنقل حمى المدينة؟"
-    ],
-    "a_ar": [
-      "الجحفة"
-    ],
-    "must": [
-      "حمى",
-      "تنقل"
-    ],
-    "a_kw": [],
-    "category": "madinah",
-    "source": "https://sunnah.com/bukhari/29",
-    "reference": "Sahih al-Bukhari 1889"
-  },
-  {
     "id": 9577,
     "q_en": "",
     "a_en": "",
@@ -441,5 +263,85 @@
     "category": "madinah",
     "source": "https://sunnah.com/bukhari/29",
     "reference": "Sahih al-Bukhari 1890"
+  },
+  {
+    "id": 9579,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما المدينة المقدسة الثانية في الإسلام بعد مكة المكرمة؟"
+    ],
+    "a_ar": [
+      "المدينة المنورة",
+      "المدينة"
+    ],
+    "must": [
+      "المقدسة",
+      "الثانية"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://saudipedia.com/%D8%A7%D9%84%D9%85%D8%AF%D9%8A%D9%86%D8%A9-%D8%A7%D9%84%D9%85%D9%86%D9%88%D8%B1%D8%A9"
+  },
+  {
+    "id": 9580,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "أين دفن النبي وأبو بكر وعمر رضي الله عنهما؟"
+    ],
+    "a_ar": [
+      "في حجرة عائشة",
+      "حجرة عائشة",
+      "الحجرة النبوية الشريفة"
+    ],
+    "must": [
+      "دفن",
+      "أبو بكر",
+      "عمر"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://saudipedia.com/%D8%A7%D9%84%D9%85%D8%B3%D8%AC%D8%AF-%D8%A7%D9%84%D9%86%D8%A8%D9%88%D9%8A"
+  },
+  {
+    "id": 9581,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما الماء الذي ينقل من مكة المكرمة لسقيا المصلين في المسجد النبوي؟"
+    ],
+    "a_ar": [
+      "ماء زمزم",
+      "زمزم"
+    ],
+    "must": [
+      "الماء",
+      "سقيا",
+      "النبوي"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://saudipedia.com/%D8%A7%D9%84%D9%85%D8%B3%D8%AC%D8%AF-%D8%A7%D9%84%D9%86%D8%A8%D9%88%D9%8A"
+  },
+  {
+    "id": 9582,
+    "q_en": "",
+    "a_en": "",
+    "q_ar": [
+      "ما المقصود بأساطين المسجد النبوي؟"
+    ],
+    "a_ar": [
+      "الأعمدة والسواري",
+      "أعمدة المسجد",
+      "السواري"
+    ],
+    "must": [
+      "أساطين",
+      "النبوي"
+    ],
+    "a_kw": [],
+    "category": "madinah",
+    "source": "https://saudipedia.com/%D8%A3%D8%B3%D8%A7%D8%B7%D9%8A%D9%86-%D8%A7%D9%84%D9%85%D8%B3%D8%AC%D8%AF-%D8%A7%D9%84%D9%86%D8%A8%D9%88%D9%8A"
   }
 ]
