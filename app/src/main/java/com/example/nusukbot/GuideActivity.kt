@@ -35,29 +35,38 @@ class GuideActivity : Activity() {
     }
 
     /**
-     * Deepest link we can. Samsung ignores ACCESSIBILITY_DETAILS_SETTINGS (seen on a real phone), so there we use the
-     * Settings fragment-args extras that point at the service in the accessibility list. Elsewhere: the details page first.
+     * Opens the deepest accessibility page each brand allows, trying intents in order (first that starts wins):
+     * - Samsung One UI: Samsung's own "installed services" action (com.samsung.accessibility.installed_service, source:
+     *   Stack Overflow 62979001 answer 63214655), then com.android.settings Settings$AccessibilityInstalledServiceActivity
+     *   (seen on Galaxy A51, android-hilfe.de), both with the highlight extras for our service.
+     * - Everyone else: ACCESSIBILITY_DETAILS_SETTINGS (AOSP / Pixel), then ACCESSIBILITY_SETTINGS with the highlight extras.
+     * - Last: plain ACCESSIBILITY_SETTINGS. No brand-specific activity names are guessed beyond the ones above.
      */
     private fun openService() {
         val flat = ComponentName(this, BotService::class.java).flattenToString()
-        val samsung = android.os.Build.MANUFACTURER.equals("samsung", true)
-        if (!samsung) {
+        val brand = (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND).lowercase()
+        val samsung = brand.contains("samsung")
+        fun withHighlight(i: Intent): Intent {
+            val args = Bundle()
+            args.putString(":settings:fragment_args_key", flat)
+            i.putExtra(":settings:fragment_args_key", flat)
+            i.putExtra(":settings:show_fragment_args", args)
+            return i
+        }
+        val tries = ArrayList<Intent>()
+        if (samsung) {
+            tries.add(withHighlight(Intent("com.samsung.accessibility.installed_service")))
+            tries.add(withHighlight(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilityInstalledServiceActivity")))
+        } else {
+            tries.add(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, flat))
+        }
+        tries.add(withHighlight(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+        for (i in tries) {
             try {
-                val i = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                i.putExtra(Intent.EXTRA_COMPONENT_NAME, flat)
                 startActivity(i)
                 return
             } catch (_: Throwable) { }
         }
-        try {
-            val args = Bundle()
-            args.putString(":settings:fragment_args_key", flat)
-            val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            i.putExtra(":settings:fragment_args_key", flat)
-            i.putExtra(":settings:show_fragment_args", args)
-            startActivity(i)
-            return
-        } catch (_: Throwable) { }
         openA11y()
     }
 
@@ -134,7 +143,7 @@ class GuideActivity : Activity() {
         b.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20))
         holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val help = center(Ui.tv(this, "لو الصفحة ما فتحتش صح: الإعدادات ← إمكانية الوصول ← التطبيقات المثبتة ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
+        val help = center(Ui.tv(this, "لو الصفحة ما فتحتش على البوت: الإعدادات ← إمكانية الوصول ← (التطبيقات المثبتة أو الخدمات المنزّلة) ← بوت تحدي نسك. ولو ظهرت «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← السماح بالإعدادات المقيّدة.", 12.5f, pal.muted))
         help.setLineSpacing(0f, 1.3f)
         val hp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         hp.topMargin = Ui.dp(this, 18)
