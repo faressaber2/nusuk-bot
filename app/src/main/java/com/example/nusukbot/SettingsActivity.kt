@@ -51,8 +51,9 @@ class SettingsActivity : Activity() {
 
         val body = Ui.vbox(this)
         body.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16))
-        body.addView(buildLimitCard())
-        body.addView(buildSpeedCard())
+        body.addView(buildThemeCard())
+        body.addView(buildLimitCard().also { it.visibility = View.GONE })
+        body.addView(buildSpeedCard().also { it.visibility = View.GONE })
         body.addView(buildKeysCard())
         body.addView(buildBehaviorCard())
         body.addView(buildAdvancedCard())
@@ -65,7 +66,7 @@ class SettingsActivity : Activity() {
         sv.isFillViewport = true
         sv.addView(page)
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(buildBottomBar())
+        root.addView(buildBottomBar().also { it.visibility = View.GONE })
         setContentView(root)
         Ui.applyFont(this, root)
 
@@ -83,12 +84,41 @@ class SettingsActivity : Activity() {
     private fun buildHeader(): View {
         val (frame, content) = Ui.header(this, pal)
         content.addView(Ui.backRow(this) { finish() })
-        content.addView(Ui.tv(this, "الإعدادات", 25f, 0xFFFFFFFF.toInt(), true))
+        val ttl = Ui.tv(this, "الإعدادات", 28f, 0xFFFFFFFF.toInt(), true)
+        Ui.dimaTitle(this, ttl)
+        content.addView(ttl)
         content.addView(Ui.accentBar(this, pal))
         val sub = Ui.tv(this, "كل حاجة بتتحفظ فورًا. عدد الأسئلة والسرعة بيتقفلوا أثناء الحل.", 12.5f, 0xCCFFFFFF.toInt())
         sub.setPadding(0, Ui.dp(this, 4), 0, 0)
         content.addView(sub)
         return frame
+    }
+
+    private fun buildThemeCard(): View {
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, "المظهر"))
+        c.addView(Ui.sectionHint(this, pal, "تلقائي يتبع وضع الجهاز."))
+        val row = Ui.hbox(this)
+        row.setPadding(0, Ui.dp(this, 10), 0, 0)
+        val cur = Ui.theme(this)
+        val names = listOf("تلقائي", "فاتح", "داكن")
+        for ((i, n) in names.withIndex()) {
+            val chip = Ui.chip(this, pal, n) {
+                if (Ui.theme(this) != i) {
+                    Ui.setTheme(this, i)
+                    recreate()
+                }
+            }
+            if (i == cur) {
+                chip.background = Ui.ripple(Ui.bg(this, pal.primary, 16), 0x33FFFFFF)
+                chip.setTextColor(0xFFFFFFFF.toInt())
+            }
+            val p = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            p.setMargins(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0)
+            row.addView(chip, p)
+        }
+        c.addView(row)
+        return c
     }
 
     private fun buildLimitCard(): View {
