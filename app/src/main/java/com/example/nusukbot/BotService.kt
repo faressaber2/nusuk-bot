@@ -313,8 +313,12 @@ class BotService : AccessibilityService() {
             pkg.contains("nusuk", true)
         }
         if (!inApp) {
+            // Transient system windows (notification shade, keyboard, system dialogs) do not count as leaving.
+            val transient = pkg.isEmpty() || pkg.contains("systemui") || pkg.contains("inputmethod") ||
+                pkg.contains("keyboard") || pkg.contains("permissioncontroller") || pkg.contains("packageinstaller")
+            if (transient) return
             if (offSince == 0L) offSince = now
-            if (now - offSince > 60000) stop("خرجت من تطبيق نسك")
+            if (now - offSince > 3000) stop("خرجت من تطبيق نسك")
             return
         }
         offSince = 0L
