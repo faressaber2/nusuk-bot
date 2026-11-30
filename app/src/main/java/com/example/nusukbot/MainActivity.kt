@@ -44,7 +44,7 @@ class MainActivity : Activity() {
     private lateinit var homePage: View
     private lateinit var settingsPage: View
     private lateinit var gateView: View
-    private lateinit var mainUi: View
+    private lateinit var mainUi: LinearLayout
     private lateinit var gateStatus: TextView
     private lateinit var speedCardView: LinearLayout
     private val navLabels = ArrayList<TextView>()
