@@ -75,8 +75,18 @@ class BotService : AccessibilityService() {
     private val h = Handler(Looper.getMainLooper())
     private lateinit var store: Store
     private var bank: Bank? = null
+    private var madinahBank: Bank? = null
 
     private var nextAt = 0L
+    private var categorySession = -1L
+    private var useMadinah = false
+    private var openingCategory = ""
+    private var doorStage = 0
+    private var lastDoorAt = 0L
+    private var switchToMadinah = false
+    private var switchAt = 0L
+    private var switchClosed = false
+    private var switchBack = false
     private var lastKey = ""
     private var stable = 0
     private var stableAt = 0L
@@ -282,6 +292,12 @@ class BotService : AccessibilityService() {
             return
         }
         val now = SystemClock.uptimeMillis()
+        if (categorySession != store.startedAt) {
+            categorySession = store.startedAt
+            useMadinah = false
+            openingCategory = ""
+            switchToMadinah = false
+        }
         if (now < nextAt) return
         lastStepAt = now
 
@@ -328,6 +344,87 @@ class BotService : AccessibilityService() {
         val all = items.joinToString(" | ") { it.norm }
         curRoot = root
         val state = classify(items, all)
+        val nusukError = all.contains(sErrSheet) || all.contains(Matcher.norm("something went wrong")) ||
+            all.contains(Matcher.norm("an error occurred"))
+        if (switchToMadinah) {
+            if (now - switchAt > 30000L) {
+                stop("ماقدرتش أرجع لقائمة الأبواب بأمان؛ وقفت من غير فتح باب تاني", items, bringApp = false)
+                return
+            }
+            if (nusukError) {
+                if (!switchClosed) {
+                    val close = items.firstOrNull { it.norm == sClose }
+                    if (close != null) {
+                        switchClosed = true
+                        clickNode(close.node)
+                        nextAt = now + 2000L
+                    }
+                }
+                return
+            }
+            if (state == ST_QUESTION || state == ST_RESULT) {
+                stop("ظهر سؤال أو نتيجة بعد خطأ السيرة؛ وقفت عشان ما أسيبش محاولة مفتوحة", items, bringApp = false)
+                return
+            }
+            if (state == ST_DOORS || state == ST_HOME) {
+                switchToMadinah = false
+                nextAt = now + 1500L
+                return
+            }
+            if (!switchBack) {
+                switchBack = true
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                nextAt = now + 2000L
+            }
+            return
+        }
+        // Only a tracked failure while opening Seerah permits the one-way category fallback.
+        if (nusukError) {
+            if (!useMadinah && openingCategory == "seerah" && pending == null && state != ST_QUESTION && state != ST_RESULT) {
+                Diagnostics.screen(dump(items))
+                Diagnostics.w("CATEGORY_FALLBACK", "Seerah opening failed count=${store.count} keys=${keyCount(items)}")
+                store.dump = dump(items)
+                store.append("⚠️ فشل فتح السيرة؛ هحوّل للمدينة المنورة والمسجد النبوي مرة واحدة. العداد ${store.count}/${lim()} والمفاتيح ${keyCount(items) ?: -1}")
+                useMadinah = true
+                openingCategory = ""
+                switchToMadinah = true
+                doorStage = 0
+                switchAt = now
+                switchClosed = false
+                switchBack = false
+                tapWatch = null
+                unknownSince = 0L
+                smartCount.clear()
+                recoverCount.clear()
+                nextAt = now + 1000L
+                return
+            }
+            val stage = when (state) {
+                ST_QUESTION -> "question"
+                ST_SHEET -> "open-door-confirmation"
+                ST_DOORS -> "doors"
+                ST_RESULT -> "result"
+                ST_HOME -> "home"
+                ST_KEYS -> "keys"
+                ST_SUCCESS -> "key-success"
+                else -> "loading-or-unknown"
+            }
+            val requested = when {
+                pending?.confirmed == true -> "answer-submitted"
+                pending != null -> "answer-selected"
+                tapWatch != null -> "navigation-requested"
+                else -> "none"
+            }
+            Diagnostics.e("NUSUK_ERROR", "stage=$stage pending=$requested count=${store.count} keys=${keyCount(items)}")
+            store.append("⚠️ خطأ من نسك — المرحلة: $stage | الطلب: $requested | العداد: ${store.count}/${lim()} | المفاتيح: ${keyCount(items) ?: -1}")
+            stop("نسك عرض رسالة خطأ؛ وقفت لحماية المفاتيح من إعادة المحاولة. اقفل الرسالة يدويًا لما تراجعها", items, bringApp = false)
+            return
+        }
+        if (state == ST_QUESTION || state == ST_RESULT) { openingCategory = ""; doorStage = 0 }
+        if (openingCategory.isNotEmpty() && state == ST_UNKNOWN) {
+            if (now - lastDoorAt > 20000L) stop("تحميل القسم لم يكتمل؛ وقفت من غير تكرار فتح الباب", items, bringApp = false)
+            return
+        }
         watchTransition(state, now)
         if (state != ST_UNKNOWN) { navTaps = 0; backs = 0 }
         if (dismissSheets(items, all, now)) return
@@ -349,10 +446,16 @@ class BotService : AccessibilityService() {
             ST_SHEET -> {
                 unknownSince = 0L
                 if (guard(all, items)) return
+                if (doorStage >= 2) {
+                    if (now - lastDoorAt > 20000L) stop("فتح الباب لسه ما اكتملش؛ وقفت من غير إعادة ضغط", items, bringApp = false)
+                    return
+                }
                 val b = findLabel(items, sOpenDoor)
                 if (b == null) {
                     unknown(items)
                 } else {
+                    doorStage = 2
+                    lastDoorAt = now
                     clickNav(b, 2200, ST_QUESTION)
                 }
             }
@@ -362,12 +465,23 @@ class BotService : AccessibilityService() {
                 onResult(all, items, now)
             }
             ST_DOORS -> {
+                if (openingCategory.isNotEmpty()) {
+                    if (now - lastDoorAt > 20000L) stop("فتح القسم لسه ما اكتملش؛ وقفت من غير إعادة ضغط", items, bringApp = false)
+                    return
+                }
+                doorStage = 0
                 unknownSince = 0L
                 if (guard(all, items)) return
-                val b = items.firstOrNull { it.norm.contains("سيره") }
+                val b = items.firstOrNull {
+                    if (useMadinah) it.norm.contains(Matcher.norm("المدينة المنورة")) || it.norm.contains(Matcher.norm("المسجد النبوي"))
+                    else it.norm.contains("سيره")
+                }
                 if (b == null) {
                     unknown(items)
                 } else {
+                    doorStage = 1
+                    lastDoorAt = now
+                    openingCategory = if (useMadinah) "madinah" else "seerah"
                     clickNav(b, 1800, ST_SHEET, ST_QUESTION)
                 }
             }
@@ -408,6 +522,12 @@ class BotService : AccessibilityService() {
     /** Navigation tap we can retry and time. Never used for answer options or the check button. */
     private fun clickNav(it: Item, waitMs: Long, vararg expect: Int) {
         val now = SystemClock.uptimeMillis()
+        if (openingCategory.isNotEmpty()) {
+            tapWatch = null
+            if (clickNode(it.node)) nextAt = now + 4000L
+            else stop("ماقدرتش أضغط فتح الباب بأمان")
+            return
+        }
         clickNode(it.node)
         tapWatch = TapWatch(it.rect.exactCenterX(), it.rect.exactCenterY(), now, d(waitMs), 1, expect.toSet())
         nextAt = now + d(waitMs).coerceAtLeast(350L)
@@ -460,11 +580,12 @@ class BotService : AccessibilityService() {
         // Same text on screen for a short moment = the card finished rendering.
         if (now - stableAt < d(500).coerceAtLeast(100L)) return
 
-        val b = bank ?: Bank.load(this).also { bank = it }
-        when (val d = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess)) {
+        val b = if (useMadinah) madinahBank ?: Bank.load(this, madinahOnly = true).also { madinahBank = it }
+            else bank ?: Bank.load(this).also { bank = it }
+        when (val d = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess && !useMadinah)) {
             is Decision.Unsure -> {
                 // Not in the library: look it up online (Arabic Wikipedia) before giving up.
-                if (store.web && !d.why.startsWith("المكتبة")) {
+                if (store.web && !useMadinah && !d.why.startsWith("المكتبة")) {
                     val texts = opts.map { it.text }
                     if (webKey != key) {
                         webKey = key
@@ -928,7 +1049,6 @@ class BotService : AccessibilityService() {
                 val n = it.norm
                 n.isNotEmpty() && n.length <= sLaterCore.length + 4 && n.contains(sLaterCore) && badWords.none { w -> n.contains(w) }
             }
-            all.contains(sErrSheet) -> items.firstOrNull { it.norm == sClose || (it.norm.startsWith(sClose) && it.norm.length <= sClose.length + 4) }
             else -> null
         }
         if (btn == null) {
@@ -1074,7 +1194,7 @@ class BotService : AccessibilityService() {
         }
     }
 
-    private fun stop(reason: String, items: List<Item>? = null, done: Boolean = false) {
+    private fun stop(reason: String, items: List<Item>? = null, done: Boolean = false, bringApp: Boolean = true) {
         store.running = false
         store.endedAt = System.currentTimeMillis()
         store.status = (if (done) "اكتمل: " else "توقف: ") + reason
@@ -1088,7 +1208,7 @@ class BotService : AccessibilityService() {
         resetTransient()
         Toast.makeText(this, store.status, Toast.LENGTH_LONG).show()
         try { removePill(); showPill(store.status, if (done) PILL_OK else PILL_WARN); Notifier.update(this, true) } catch (_: Exception) {}
-        try {
+        if (bringApp) try {
             val i = Intent(this, MainActivity::class.java)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             startActivity(i)
@@ -1110,6 +1230,9 @@ class BotService : AccessibilityService() {
         totalRefills = 0
         visitedKeys = false
         tapWatch = null
+        openingCategory = ""
+        switchToMadinah = false
+        doorStage = 0
         latEma = 1.0
         latSamples = 0
         smartCount.clear()
@@ -1425,7 +1548,13 @@ class BotService : AccessibilityService() {
             .build()
         val cb = object : GestureResultCallback() {
             override fun onCancelled(gd: GestureDescription?) {
-                if (retry) h.postDelayed({ try { tap(x, y, false) } catch (_: Exception) {} }, 250)
+                if (retry) h.postDelayed({
+                    try {
+                        val pkg = rootInActiveWindow?.packageName?.toString() ?: ""
+                        val allowed = if (store.pkg.isNotEmpty()) pkg == store.pkg else pkg.contains("nusuk", true)
+                        if (store.running && allowed) tap(x, y, false)
+                    } catch (_: Exception) {}
+                }, 250)
             }
         }
         return dispatchGesture(g, cb, h)
