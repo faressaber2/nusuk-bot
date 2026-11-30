@@ -274,6 +274,8 @@ class BotService : AccessibilityService() {
 
     // ------------------------------------------------------------------ main loop
 
+    private var gmsSince = 0L
+
     private fun step() {
         if (!store.running) {
             resetTransient()
@@ -290,7 +292,17 @@ class BotService : AccessibilityService() {
 
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: ""
-        if (systemGuardPkgs.any { pkg.contains(it) } || pkg == "com.google.android.gms") {
+        if (pkg == "com.google.android.gms") {
+            // Play Services windows (account/safety prompts) usually vanish on their own: wait before stopping.
+            if (gmsSince == 0L) gmsSince = now
+            if (now - gmsSince > 25000) {
+                gmsSince = 0L
+                stop("ظهرت نافذة صلاحيات أو نظام ($pkg)")
+            }
+            return
+        }
+        gmsSince = 0L
+        if (systemGuardPkgs.any { pkg.contains(it) }) {
             stop("ظهرت نافذة صلاحيات أو نظام ($pkg)")
             return
         }
