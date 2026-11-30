@@ -44,11 +44,27 @@ class GuideActivity : Activity() {
         catch (_: Throwable) { Toast.makeText(this, "افتح الإعدادات ثم إمكانية الوصول", Toast.LENGTH_LONG).show() }
     }
 
-    /** Deepest link we can: the bot's own accessibility service page (Android 13+ Settings), else the accessibility list. */
+    /**
+     * Deepest link we can. Samsung ignores ACCESSIBILITY_DETAILS_SETTINGS (seen on a real phone), so there we use the
+     * Settings fragment-args extras that point at the service in the accessibility list. Elsewhere: the details page first.
+     */
     private fun openService() {
+        val flat = ComponentName(this, BotService::class.java).flattenToString()
+        val samsung = android.os.Build.MANUFACTURER.equals("samsung", true)
+        if (!samsung) {
+            try {
+                val i = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                i.putExtra(Intent.EXTRA_COMPONENT_NAME, flat)
+                startActivity(i)
+                return
+            } catch (_: Throwable) { }
+        }
         try {
-            val i = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-            i.putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(this, BotService::class.java).flattenToString())
+            val args = Bundle()
+            args.putString(":settings:fragment_args_key", flat)
+            val i = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            i.putExtra(":settings:fragment_args_key", flat)
+            i.putExtra(":settings:show_fragment_args", args)
             startActivity(i)
             return
         } catch (_: Throwable) { }
