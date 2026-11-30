@@ -54,14 +54,18 @@ class GuideActivity : Activity() {
             return i
         }
         val tries = ArrayList<Intent>()
+        // Same form Android's own system code uses to open one service's page (AOSP PolicyWarningUIController):
+        // short component string + NEW_TASK|CLEAR_TASK. Tried first on every brand, Samsung included.
+        val shortName = ComponentName(this, BotService::class.java).flattenToShortString()
+        tries.add(
+            Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra(Intent.EXTRA_COMPONENT_NAME, shortName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
         if (samsung) {
             tries.add(withHighlight(Intent("com.samsung.accessibility.installed_service")))
-            tries.add(withHighlight(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilityInstalledServiceActivity")))
-        } else {
-            tries.add(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, flat))
-            // Unverified outside Samsung: harmless if the activity is missing or not exported (we just fall through).
-            tries.add(withHighlight(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilityInstalledServiceActivity")))
         }
+        tries.add(withHighlight(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AccessibilityInstalledServiceActivity")))
         tries.add(withHighlight(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
         for (i in tries) {
             try {
