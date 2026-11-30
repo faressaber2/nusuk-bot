@@ -22,7 +22,7 @@ sealed class Decision {
 class Bank(private val entries: List<Entry>) {
 
     companion object {
-        fun load(ctx: Context): Bank {
+        fun load(ctx: Context, madinahOnly: Boolean = false): Bank {
             val names = ArrayList<String>()
             names.add("questions.json")
             try {
@@ -32,6 +32,7 @@ class Bank(private val entries: List<Entry>) {
             } catch (_: Exception) {}
             val list = ArrayList<Entry>()
             for (name in names) {
+                if (madinahOnly && name != "questions_extra15.json") continue
                 try {
                     val txt = ctx.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
                     val arr = JSONArray(txt)
@@ -253,4 +254,3 @@ class Bank(private val entries: List<Entry>) {
         return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, !bestHasAnswer)
     }
 }
-
