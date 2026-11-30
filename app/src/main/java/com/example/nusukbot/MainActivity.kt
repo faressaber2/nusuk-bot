@@ -129,6 +129,7 @@ class MainActivity : Activity() {
         root.addView(mainUi, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(gateView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
+        Ui.applyFont(this, root)
         showTab(0)
         updateGate()
     }

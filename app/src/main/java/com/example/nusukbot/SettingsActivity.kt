@@ -67,6 +67,7 @@ class SettingsActivity : Activity() {
         root.addView(sv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(buildBottomBar())
         setContentView(root)
+        Ui.applyFont(this, root)
 
         render()
         sv.post { Ui.staggerIn(body) }

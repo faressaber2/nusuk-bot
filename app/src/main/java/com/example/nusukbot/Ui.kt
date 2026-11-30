@@ -143,8 +143,29 @@ object Ui {
         v.setTextColor(color)
         v.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         v.setLineSpacing(0f, 1.22f)
-        if (bold) v.setTypeface(v.typeface, Typeface.BOLD)
+        v.typeface = font(c, bold)
         return v
+    }
+
+    private var fReg: Typeface? = null
+    private var fBold: Typeface? = null
+
+    /** Bundled Tajawal (OFL). Falls back to the system font if the asset can not load. */
+    fun font(c: Context, bold: Boolean): Typeface {
+        try {
+            if (fReg == null) fReg = Typeface.createFromAsset(c.applicationContext.assets, "fonts/Tajawal-Regular.ttf")
+            if (fBold == null) fBold = Typeface.createFromAsset(c.applicationContext.assets, "fonts/Tajawal-Bold.ttf")
+        } catch (_: Throwable) {}
+        val f = if (bold) fBold else fReg
+        return f ?: Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    /** Apply the bundled font to every text view under [v], keeping bold where it was bold. */
+    fun applyFont(c: Context, v: View) {
+        try {
+            if (v is TextView) v.typeface = font(c, v.typeface?.isBold == true)
+            if (v is ViewGroup) for (i in 0 until v.childCount) applyFont(c, v.getChildAt(i))
+        } catch (_: Throwable) {}
     }
 
     fun lp(w: Int, h: Int, weight: Float = 0f): LinearLayout.LayoutParams = LinearLayout.LayoutParams(w, h, weight)

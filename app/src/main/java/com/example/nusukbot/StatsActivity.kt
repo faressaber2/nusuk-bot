@@ -158,6 +158,7 @@ class StatsActivity : Activity() {
         sv.isFillViewport = true
         sv.addView(page)
         setContentView(sv)
+        Ui.applyFont(this, sv)
         sv.post { Ui.staggerIn(body) }
     }
 
