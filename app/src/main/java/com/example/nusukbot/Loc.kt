@@ -89,7 +89,12 @@ object Loc {
         "تبادل الأكواد" to "Code exchange",
         "انشر كودك" to "Publish your code",
         "خد كود" to "Take a code",
-        "كل الأكواد" to "All codes"
+        "كل الأكواد" to "All codes",
+        "مفيش اتصال بالنت. جرّب تاني." to "No internet connection. Try again.",
+        "حصل خطأ مؤقت. جرّب تاني." to "Something went wrong. Try again.",
+        "ما قدرتش أفتح نسك. افتحه بإيدك." to "Couldn't open Nusuk. Open it manually.",
+        "ما قدرتش أفتح المشاركة." to "Couldn't open the share sheet.",
+        "أوقف الجلسة الأول عشان تغيّر السرعة" to "Stop the session first to change the speed"
     )
 
     fun s(ar: String): String = if (en) (map[ar] ?: ar) else ar

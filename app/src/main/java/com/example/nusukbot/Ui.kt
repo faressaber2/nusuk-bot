@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -190,6 +191,41 @@ object Ui {
         (v.background as? GradientDrawable)?.setColor(color)
     }
 
+    // ---------------------------------------------------------------- safety
+
+    private val lastTapAt = java.util.WeakHashMap<View, Long>()
+
+    /** Debounced click: extra taps inside [ms] are ignored, so double taps and taps while busy never fire twice. */
+    fun onTap(v: View, ms: Long = 600L, f: () -> Unit) {
+        v.setOnClickListener {
+            val now = SystemClock.uptimeMillis()
+            val last = lastTapAt[v] ?: 0L
+            if (now - last < ms) return@setOnClickListener
+            lastTapAt[v] = now
+            f()
+        }
+    }
+
+    /** True while the activity can safely show dialogs and touch views. */
+    fun alive(a: Activity): Boolean = !a.isFinishing && !a.isDestroyed
+
+    /** Button enabled/disabled look: greys out and swallows clicks. */
+    fun setBtnEnabled(b: View, enabled: Boolean) {
+        b.isEnabled = enabled
+        b.isClickable = enabled
+        b.alpha = if (enabled) 1f else 0.55f
+    }
+
+    /** Friendly Arabic status for a background failure (no network, server error, timeout). */
+    fun failText(e: Throwable): String = Loc.s(
+        when (e) {
+            is java.net.UnknownHostException,
+            is java.net.SocketTimeoutException,
+            is java.net.ConnectException -> "مفيش اتصال بالنت. جرّب تاني."
+            else -> "حصل خطأ مؤقت. جرّب تاني."
+        }
+    )
+
     // ---------------------------------------------------------------- buttons
 
     /** Small press-in scale with a springy release so every tap feels alive. */
@@ -228,7 +264,7 @@ object Ui {
         b.background = ripple(primaryGrad(c, pal), 0x33FFFFFF)
         b.elevation = dp(c, 2).toFloat()
         if (icon != 0) iconOn(b, c, icon, Color.WHITE)
-        b.setOnClickListener { onClick() }
+        onTap(b) { onClick() }
         return b
     }
 
@@ -236,7 +272,7 @@ object Ui {
         val b = baseButton(c, text, 14.5f, pal.onPrimarySoft)
         b.background = ripple(bg(c, pal.primarySoft, 16), withAlpha(pal.primary, 0x30))
         if (icon != 0) iconOn(b, c, icon, pal.onPrimarySoft)
-        b.setOnClickListener { onClick() }
+        onTap(b) { onClick() }
         return b
     }
 
@@ -244,7 +280,7 @@ object Ui {
         val b = baseButton(c, text, 14.5f, pal.primary)
         b.background = ripple(bg(c, pal.card, 16, pal.line), withAlpha(pal.primary, 0x24))
         if (icon != 0) iconOn(b, c, icon, pal.primary)
-        b.setOnClickListener { onClick() }
+        onTap(b) { onClick() }
         return b
     }
 
@@ -253,7 +289,7 @@ object Ui {
         b.background = ripple(bg(c, pal.red, 18), 0x33FFFFFF)
         b.elevation = dp(c, 2).toFloat()
         if (icon != 0) iconOn(b, c, icon, Color.WHITE)
-        b.setOnClickListener { onClick() }
+        onTap(b) { onClick() }
         return b
     }
 
@@ -265,7 +301,7 @@ object Ui {
         t.setPadding(0, dp(c, 11), 0, dp(c, 11))
         t.isClickable = true
         pressFX(t)
-        t.setOnClickListener { onClick() }
+        onTap(t) { onClick() }
         return t
     }
 
@@ -363,7 +399,7 @@ object Ui {
         val back = tv(c, Loc.s("→  رجوع"), 13.5f, 0xE6FFFFFF.toInt(), true)
         back.setPadding(0, 0, 0, dp(c, 12))
         back.isClickable = true
-        back.setOnClickListener { onClick() }
+        onTap(back) { onClick() }
         return back
     }
 

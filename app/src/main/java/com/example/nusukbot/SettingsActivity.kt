@@ -160,10 +160,10 @@ class SettingsActivity : Activity() {
             s.textAlignment = View.TEXT_ALIGNMENT_CENTER
             s.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10))
             s.isClickable = true
-            s.setOnClickListener {
+            Ui.onTap(s) {
                 if (store.running) {
                     Toast.makeText(this, "أوقف الجلسة الأول عشان تغيّر السرعة", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
+                    return@onTap
                 }
                 store.speed = i
                 applySpeed()
@@ -246,7 +246,7 @@ class SettingsActivity : Activity() {
 
         val box = Ui.vbox(this)
         box.visibility = View.GONE
-        head.setOnClickListener {
+        Ui.onTap(head) {
             val open = box.visibility == View.VISIBLE
             box.visibility = if (open) View.GONE else View.VISIBLE
             head.text = if (open) "متقدم ▾" else "متقدم ▴"
@@ -389,7 +389,11 @@ class SettingsActivity : Activity() {
         store.begin()
         if (pkg.isNotEmpty()) {
             val li = packageManager.getLaunchIntentForPackage(pkg)
-            if (li != null) startActivity(li)
+            if (li != null) {
+                try { startActivity(li) } catch (_: Exception) {
+                    Toast.makeText(this, "ما قدرتش أفتح نسك. افتحه بإيدك.", Toast.LENGTH_LONG).show()
+                }
+            }
         } else {
             Toast.makeText(this, "ما لقيتش نسك — افتحه بإيدك وهيبدأ تلقائيًا", Toast.LENGTH_LONG).show()
         }

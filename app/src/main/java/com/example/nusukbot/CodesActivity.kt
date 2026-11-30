@@ -33,7 +33,11 @@ class CodesActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var listBox: LinearLayout
     private lateinit var myCodeView: TextView
+    private lateinit var pubBtn: TextView
+    private lateinit var takeBtn: TextView
+    private lateinit var refreshBtn: TextView
     private var items: List<Item> = emptyList()
+    private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Loc.load(this)
@@ -73,22 +77,23 @@ class CodesActivity : Activity() {
         np.setMargins(0, Ui.dp(this, 8), 0, 0)
         nameInput.layoutParams = np
         mine.addView(nameInput)
-        val pub = Ui.primaryButton(this, pal, Loc.s("انشر كودي")) { submit() }
+        pubBtn = Ui.primaryButton(this, pal, Loc.s("انشر كودي")) { submit() }
         val pp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         pp.setMargins(0, Ui.dp(this, 12), 0, 0)
-        pub.layoutParams = pp
-        mine.addView(pub)
+        pubBtn.layoutParams = pp
+        mine.addView(pubBtn)
         body.addView(mine)
 
         val take = Ui.card(this, pal)
         take.addView(Ui.sectionTitle(this, pal, Loc.s("خد كود")))
         take.addView(Ui.sectionHint(this, pal, Loc.s("اضغط وخد كود جاهز، هيتنسخ. ادخله في نسك وانت وصاحبه الاتنين تاخدوا المفتاح.")))
-        take.addView(Ui.primaryButton(this, pal, Loc.s("خد كود جديد"), R.drawable.ic_key) { takeNext() })
-        val refresh = Ui.outlineButton(this, pal, Loc.s("تحديث القائمة")) { reload() }
+        takeBtn = Ui.primaryButton(this, pal, Loc.s("خد كود جديد"), R.drawable.ic_key) { takeNext() }
+        take.addView(takeBtn)
+        refreshBtn = Ui.outlineButton(this, pal, Loc.s("تحديث القائمة")) { reload() }
         val rp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         rp.setMargins(0, Ui.dp(this, 8), 0, 0)
-        refresh.layoutParams = rp
-        take.addView(refresh)
+        refreshBtn.layoutParams = rp
+        take.addView(refreshBtn)
         status = Ui.tv(this, "", 13f, pal.muted)
         status.setPadding(0, Ui.dp(this, 10), 0, 0)
         take.addView(status)
@@ -117,24 +122,45 @@ class CodesActivity : Activity() {
         myCodeView.visibility = if (c.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun say(s: String) = runOnUiThread { status.text = s }
+    private fun say(s: String) = runOnUiThread { if (Ui.alive(this)) status.text = s }
+
+    /** One background job at a time: buttons grey out while it runs and failures get a friendly status. */
+    private fun setBusy(b: Boolean) {
+        busy = b
+        runOnUiThread {
+            if (!Ui.alive(this)) return@runOnUiThread
+            Ui.setBtnEnabled(pubBtn, !b)
+            Ui.setBtnEnabled(takeBtn, !b)
+            Ui.setBtnEnabled(refreshBtn, !b)
+        }
+    }
 
     private fun bg2(f: () -> Unit) {
+        if (busy) return
+        setBusy(true)
         Thread {
-            try { f() } catch (e: Exception) { say("مشكلة: " + (e.message ?: e.javaClass.simpleName)) }
+            try { f() } catch (e: Exception) { say(Ui.failText(e)) }
+            finally { setBusy(false) }
         }.start()
     }
 
     // ------------------------------------------------------------------ actions
 
+    /** Runs on a background thread: fetch the list and paint it. */
+    private fun fetchAndRender() {
+        val out = ArrayList<Item>()
+        for ((code, name, copies) in NusukKeySite.fetchItems(this)) out.add(Item(code, "", name, copies))
+        items = out
+        runOnUiThread {
+            if (!Ui.alive(this)) return@runOnUiThread
+            renderList()
+            status.text = if (out.isEmpty()) "مفيش أكواد وصلت. جرّب تحدّث بعد شوية." else "${out.size} كود"
+        }
+    }
+
     private fun reload() {
         say("بحمّل الأكواد من الموقع...")
-        bg2 {
-            val out = ArrayList<Item>()
-            for ((code, name, copies) in NusukKeySite.fetchItems(this)) out.add(Item(code, "", name, copies))
-            items = out
-            runOnUiThread { renderList(); status.text = if (out.isEmpty()) "مفيش أكواد وصلت. جرّب تحدّث بعد شوية." else "${out.size} كود" }
-        }
+        bg2 { fetchAndRender() }
     }
 
     private fun submit() {
@@ -155,14 +181,19 @@ class CodesActivity : Activity() {
             val err = NusukKeySite.publish(this, finalCode, name)
             if (err != null) throw Exception(err)
             prefs.edit().putString("mycode", finalCode).putString("site_uploaded", finalCode).apply()
-            runOnUiThread { showMine(); codeInput.setText(""); status.text = "تم نشر كودك على nusukkey.xyz" }
-            reload()
+            runOnUiThread {
+                if (!Ui.alive(this)) return@runOnUiThread
+                showMine(); codeInput.setText(""); status.text = "تم نشر كودك على nusukkey.xyz"
+            }
+            fetchAndRender()
         }
     }
 
     private fun copy(code: String) {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("code", code))
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("code", code))
+        } catch (_: Exception) {}
     }
 
     private fun use(it: Item) {
@@ -170,11 +201,12 @@ class CodesActivity : Activity() {
         Toast.makeText(this, "اتنسخ ${it.code}. ادخله في نسك", Toast.LENGTH_LONG).show()
         bg2 {
             CodeApi.markTaken(this, it.code)
-            runOnUiThread { renderList() }
+            runOnUiThread { if (Ui.alive(this)) renderList() }
         }
     }
 
     private fun takeNext() {
+        if (busy) return
         val taken = (prefs.getString("taken", "") ?: "").split(",").toSet()
         val mineCode = prefs.getString("mycode", "") ?: ""
         val pick = items.firstOrNull { it.code != mineCode && it.code !in taken }
@@ -224,7 +256,7 @@ class CodesActivity : Activity() {
                 b.layoutParams = bp
                 row.addView(b)
                 row.isClickable = true
-                row.setOnClickListener { _ -> use(it) }
+                Ui.onTap(row) { use(it) }
             }
             listBox.addView(row)
         }

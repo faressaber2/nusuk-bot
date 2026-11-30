@@ -115,7 +115,7 @@ class MainActivity : Activity() {
             try {
                 val txt = assets.open("questions.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
                 bankSize = JSONArray(txt).length()
-                runOnUiThread { updateHeaderSub() }
+                runOnUiThread { if (Ui.alive(this)) updateHeaderSub() }
             } catch (_: Exception) {}
         }.start()
     }
@@ -146,7 +146,9 @@ class MainActivity : Activity() {
         pill.background = Ui.ripple(Ui.bg(this, 0x24FFFFFF, 20, 0x38FFFFFF), 0x33FFFFFF)
         pill.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8))
         pill.isClickable = true
-        pill.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        Ui.onTap(pill) {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+        }
         pillDot = Ui.dot(this, pal.grey)
         pillText = Ui.tv(this, "", 11.5f, 0xFFFFFFFF.toInt(), true)
         pill.addView(pillDot)
@@ -201,7 +203,7 @@ class MainActivity : Activity() {
         fixBtn.background = Ui.ripple(fb, 0x33000000)
         fixBtn.isClickable = true
         Ui.pressFX(fixBtn)
-        fixBtn.setOnClickListener { Reinstaller.fix(this) }
+        Ui.onTap(fixBtn, 1200) { if (!Reinstaller.busy) Reinstaller.fix(this) }
         val fp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         fp.setMargins(0, Ui.dp(this, 14), 0, 0)
         fixBtn.layoutParams = fp
@@ -372,7 +374,7 @@ class MainActivity : Activity() {
         skip.textAlignment = View.TEXT_ALIGNMENT_CENTER
         skip.setPadding(0, Ui.dp(this, 14), 0, 0)
         skip.isClickable = true
-        skip.setOnClickListener {
+        Ui.onTap(skip) {
             store.unsureQ = ""
             store.unsureOpts = ""
             render()
@@ -381,6 +383,7 @@ class MainActivity : Activity() {
     }
 
     private fun teach(q: String, answer: String) {
+        if (store.running) return
         store.learn(q, answer)
         store.unsureQ = ""
         store.unsureOpts = ""
@@ -449,7 +452,7 @@ class MainActivity : Activity() {
             s.textAlignment = View.TEXT_ALIGNMENT_CENTER
             s.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10))
             s.isClickable = true
-            s.setOnClickListener {
+            Ui.onTap(s) {
                 store.speed = i
                 applySpeed()
             }
@@ -519,7 +522,7 @@ class MainActivity : Activity() {
             cell.addView(lb)
             cell.isClickable = true
             Ui.pressFX(cell)
-            cell.setOnClickListener { q.act() }
+            Ui.onTap(cell) { q.act() }
             if (idx > 0) {
                 val gap = View(this)
                 row.addView(gap, Ui.lp(Ui.dp(this, 8), 1))
@@ -607,7 +610,11 @@ class MainActivity : Activity() {
         try { CodeApi.prefetchAsync(this) } catch (_: Throwable) {}
         if (pkg.isNotEmpty()) {
             val li = packageManager.getLaunchIntentForPackage(pkg)
-            if (li != null) startActivity(li)
+            if (li != null) {
+                try { startActivity(li) } catch (_: Exception) {
+                    Toast.makeText(this, Loc.s("ما قدرتش أفتح نسك. افتحه بإيدك."), Toast.LENGTH_LONG).show()
+                }
+            }
         } else {
             Toast.makeText(this, Loc.s("ما لقيتش نسك — افتحه بإيدك وهيبدأ تلقائيًا"), Toast.LENGTH_LONG).show()
         }
@@ -759,11 +766,15 @@ class MainActivity : Activity() {
         Thread {
             val info = UpdateChecker.fetchLatest()
             runOnUiThread {
-                if (info != null && !isFinishing && UpdateChecker.isNewer(this, info)) {
+                if (info != null && Ui.alive(this) && UpdateChecker.isNewer(this, info)) {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("فيه تحديث جديد")
                         .setMessage("نسخة أحدث من التطبيق جاهزة. بعد التحميل افتح الإشعار عشان تثبتها.")
-                        .setPositiveButton("تحميل") { _, _ -> UpdateChecker.download(this, info) }
+                        .setPositiveButton("تحميل") { _, _ ->
+                            try { UpdateChecker.download(this, info) } catch (_: Exception) {
+                                Toast.makeText(this, Loc.s("حصل خطأ مؤقت. جرّب تاني."), Toast.LENGTH_SHORT).show()
+                            }
+                        }
                         .setNegativeButton("لاحقًا", null)
                         .show()
                 }
@@ -775,10 +786,15 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_SEND)
         i.type = "text/plain"
         i.putExtra(Intent.EXTRA_TEXT, "جرّب تطبيق تحدي السيرة لأندرويد. ده تطبيق مستقل ومش تابع لنسك.\nhttps://github.com/faressaber2/nusuk-bot/releases/tag/latest")
-        startActivity(Intent.createChooser(i, "شارك التطبيق"))
+        try {
+            startActivity(Intent.createChooser(i, "شارك التطبيق"))
+        } catch (_: Exception) {
+            Toast.makeText(this, Loc.s("ما قدرتش أفتح المشاركة."), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showHelp() {
+        if (!Ui.alive(this)) return
         android.app.AlertDialog.Builder(this)
             .setTitle("المساعدة")
             .setMessage("إزاي يشتغل؟\n• فعّل خدمة إمكانية الوصول من التطبيق ← \"بوت تحدي نسك\" ← فعّله.\n• أندرويد 13 وأحدث: لو الزر رمادي: إعدادات الموبايل ← التطبيقات ← بوت تحدي نسك ← ⋮ فوق ← \"السماح بالإعدادات المقيّدة\"، وبعدين جرّب تاني.\n• افتح نسك وادخل باب السيرة النبوية، وارجع واضغط \"ابدأ الحل\" (أو الدائرة العائمة فوق نسك).\n\nإمتى بيقف؟\n• لو مش متأكد من الإجابة أو السؤال مش في مكتبته.\n• لو ظهرت شاشة دفع أو باسورد أو طلب صلاحية.\n• لو الإجابة طلعت مش \"إجابتك صحيحة\".\n• لما يوصل لعدد الأسئلة اللي حددته.\n\nالمفاتيح\nالبوت بيجيب أكواد من موقع nusukkey.xyz لوحده ويدخلها في نسك. كودك بيتنشر هناك مرة واحدة، وتقدر توقفه من الإعدادات.\n\nالتقرير\nكل سؤال والإجابة بتتسجل. اضغط مطوّلًا على الدائرة العائمة لمشاركة تقرير التشخيص.")
@@ -787,6 +803,7 @@ class MainActivity : Activity() {
     }
 
     private fun welcomeOnce() {
+        if (!Ui.alive(this)) return
         val sp = getSharedPreferences("loc", MODE_PRIVATE)
         if (sp.getBoolean("welcomed", false)) return
         sp.edit().putBoolean("welcomed", true).apply()

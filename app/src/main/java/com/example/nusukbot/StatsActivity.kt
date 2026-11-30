@@ -203,6 +203,10 @@ class StatsActivity : Activity() {
         val i = Intent(Intent.ACTION_SEND)
         i.type = "text/plain"
         i.putExtra(Intent.EXTRA_TEXT, sb.toString())
-        startActivity(Intent.createChooser(i, "مشاركة السجل"))
+        try {
+            startActivity(Intent.createChooser(i, "مشاركة السجل"))
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "ما قدرتش أفتح المشاركة.", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 }
