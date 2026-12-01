@@ -46,7 +46,8 @@ private class TapWatch(
     var at: Long,
     val wait: Long,
     var tries: Int,
-    val expect: Set<Int>
+    val expect: Set<Int>,
+    val from: Int = -1
 )
 
 /**
@@ -138,6 +139,7 @@ class BotService : AccessibilityService() {
     private var latEma = 1.0
     private var latSamples = 0
     private var tapWatch: TapWatch? = null
+    private var curState = 0
 
     // Normalized once (Matcher.norm) so manual spelling differences do not matter.
     // System permission dialogs are caught by the package check in step(); these are only phrases
@@ -423,6 +425,7 @@ class BotService : AccessibilityService() {
         curRoot = root
         val state = classify(items, all)
         traceState(state, now)
+        curState = state
         val nusukError = all.contains(sErrSheet) || all.contains(Matcher.norm("something went wrong")) ||
             all.contains(Matcher.norm("an error occurred"))
         if (switchToMadinah) {
@@ -505,6 +508,14 @@ class BotService : AccessibilityService() {
             return
         }
         watchTransition(state, now)
+        run {
+            // Double-tap protection by state: after a navigation tap, do nothing while the same screen is still showing.
+            val w2 = tapWatch
+            if (w2 != null && w2.from == state && state != ST_UNKNOWN) {
+                if (now - w2.at < maxOf(w2.wait * 3 / 2, 900L)) return
+                tapWatch = null
+            }
+        }
         if (state != ST_UNKNOWN) { navTaps = 0; backs = 0 }
         if (dismissSheets(items, all, now)) return
 
@@ -600,8 +611,8 @@ class BotService : AccessibilityService() {
                 latSamples++
             }
         }
-        // Reached any known screen: this tap is done (whether or not it was the expected one).
-        tapWatch = null
+        // Reached a different known screen: this tap is done. Still on the same screen: keep watching (step() holds off a second tap).
+        if (state != w.from) tapWatch = null
     }
 
     /** Navigation tap we can retry and time. Never used for answer options or the check button. */
@@ -611,13 +622,13 @@ class BotService : AccessibilityService() {
             tapWatch = null
             // The guards in step() (openingCategory / doorStage) already stop a second tap, so there is no
             // need to sit idle for 4 s: re-read the screen quickly and tap the next button as soon as it shows.
-            if (clickNode(it.node)) nextAt = now + d(600).coerceAtLeast(180L)
+            if (clickNode(it.node)) nextAt = now + d(600).coerceAtLeast(100L)
             else stop("ماقدرتش أضغط فتح الباب بأمان")
             return
         }
         clickNode(it.node)
-        tapWatch = TapWatch(it.rect.exactCenterX(), it.rect.exactCenterY(), now, d(waitMs), 1, expect.toSet())
-        nextAt = now + d(waitMs).coerceAtLeast(250L)
+        tapWatch = TapWatch(it.rect.exactCenterX(), it.rect.exactCenterY(), now, d(waitMs), 1, expect.toSet(), curState)
+        nextAt = now + d(waitMs).coerceAtLeast(100L)
     }
 
     // ------------------------------------------------------------------ screens
@@ -630,7 +641,7 @@ class BotService : AccessibilityService() {
                     clickNode(checkBtn.node)
                     p.confirmed = true
                     p.confirmAt = now
-                    nextAt = now + d(1500).coerceAtLeast(220L)
+                    nextAt = now + d(1500).coerceAtLeast(100L)
                 } else if (now - p.selectedAt > d(3500)) {
                     if (!p.reselected) {
                         // The check button never enabled: the first tap probably missed. Select again.
@@ -725,7 +736,7 @@ class BotService : AccessibilityService() {
                             np.optNorm = chosen.norm
                             np.selectedAt = now
                             pending = np
-                            nextAt = now + d(900).coerceAtLeast(120L)
+                            nextAt = now + d(900).coerceAtLeast(80L)
                             return
                         }
                     }
@@ -747,7 +758,7 @@ class BotService : AccessibilityService() {
                         np.optNorm = chosen.norm
                         np.selectedAt = now
                         pending = np
-                        nextAt = now + d(900).coerceAtLeast(120L)
+                        nextAt = now + d(900).coerceAtLeast(80L)
                         return
                     }
                 }
@@ -771,7 +782,7 @@ class BotService : AccessibilityService() {
                 np.optNorm = chosen.norm
                 np.selectedAt = now
                 pending = np
-                nextAt = now + d(900).coerceAtLeast(120L)
+                nextAt = now + d(900).coerceAtLeast(80L)
             }
         }
     }
