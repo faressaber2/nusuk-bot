@@ -255,12 +255,12 @@ class BotService : AccessibilityService() {
                 val b = Bank.load(this)
                 if (bank == null) bank = b
                 if (madinahBank == null) madinahBank = b.onlyMadinah()
-                // Warm both banks now (stem index + JIT of the scoring path) so the first real question is not the slow one.
-                try { b.warm(); madinahBank?.warm() } catch (_: Throwable) {}
                 val ms = SystemClock.uptimeMillis() - tLoad0
                 loadMs = ms
                 android.util.Log.i("Perf", "bank ready in ${ms}ms size=${b.size}")
                 try { Diagnostics.i("PERF", "bank ready in ${ms}ms size=${b.size}") } catch (_: Exception) {}
+                // Warm after the bank is usable (and after the load time was taken): stem index + JIT of the scoring path.
+                try { val w0 = SystemClock.uptimeMillis(); b.warm(); madinahBank?.warm(); Diagnostics.i("PERF", "warm-up ${SystemClock.uptimeMillis() - w0}ms") } catch (_: Throwable) {}
             } catch (_: Exception) {}
         }
         preload = t
@@ -326,6 +326,25 @@ class BotService : AccessibilityService() {
     }
 
     /** Which known Nusuk screen is showing right now. Order matters: most specific first. */
+    // Where the time goes between two questions: each screen change since the previous question appeared, in ms.
+    private var traceLast = -1
+    private var traceT0 = 0L
+    private val traceBuf = StringBuilder()
+    private var lastTrace = ""
+    private fun traceState(state: Int, now: Long) {
+        if (state == traceLast || state == ST_UNKNOWN) return
+        val wasQuestion = traceLast == ST_QUESTION
+        traceLast = state
+        if (state == ST_QUESTION && !wasQuestion) {
+            if (traceT0 > 0L) { traceBuf.append(" ◀س+").append(now - traceT0); lastTrace = traceBuf.toString() }
+            traceBuf.setLength(0)
+            traceT0 = now
+            return
+        }
+        val n = when (state) { ST_SHEET -> "باب" ; ST_RESULT -> "نتيجة"; ST_DOORS -> "أبواب"; ST_HOME -> "بيت"; else -> "؟" }
+        if (traceBuf.length < 200) traceBuf.append(' ').append(n).append('+').append(now - traceT0)
+    }
+
     private fun classify(items: List<Item>, all: String): Int = when {
         items.any(::isCheckBtn) -> ST_QUESTION
         items.any(::isVerifyBtn) -> ST_KEYS
@@ -403,6 +422,7 @@ class BotService : AccessibilityService() {
         val all = items.joinToString(" | ") { it.norm }
         curRoot = root
         val state = classify(items, all)
+        traceState(state, now)
         val nusukError = all.contains(sErrSheet) || all.contains(Matcher.norm("something went wrong")) ||
             all.contains(Matcher.norm("an error occurred"))
         if (switchToMadinah) {
@@ -655,7 +675,7 @@ class BotService : AccessibilityService() {
         val decideMs = SystemClock.uptimeMillis() - tDecide0
         android.util.Log.i("Perf", "decide in ${decideMs}ms bank=${b.size} madinah=$useMadinah (question stable for ${now - stableAt}ms)")
         try { Diagnostics.i("PERF", "decide in ${decideMs}ms") } catch (_: Exception) {}
-        try { store.perf = "⏱ قراءة الشاشة ${scanMs}ms · قرار ${decideMs}ms · مكتبة ${b.size} (تحميل ${loadMs}ms) · بطء x" + latFactor().toString().take(3) + " · سؤال كامل ${lastQTotal}ms · لحد الضغط ${now - qSeenAt}ms" } catch (_: Exception) {}
+        try { store.perf = "⏱ قراءة الشاشة ${scanMs}ms · قرار ${decideMs}ms · مكتبة ${b.size} (تحميل ${loadMs}ms) · بطء x" + latFactor().toString().take(3) + " · سؤال كامل ${lastQTotal}ms · لحد الضغط ${now - qSeenAt}ms · مراحل:" + lastTrace } catch (_: Exception) {}
         when (val d = d0) {
             is Decision.Unsure -> {
                 // Not in the library: look it up online (Arabic Wikipedia) before giving up.
