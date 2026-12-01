@@ -210,8 +210,18 @@ class BotService : AccessibilityService() {
         ServiceState.connected = true
         store = Store(this)
         try { Diagnostics.init(this); Diagnostics.i("SERVICE", "connected, pkg=${store.pkg.ifEmpty { "-" }}") } catch (_: Exception) {}
-        // Load the question bank once, up front, so the first question is not delayed.
-        try { bank = Bank.load(this) } catch (_: Exception) {}
+        // Load the question bank in the background: the service comes up instantly and the
+        // bank (one prebuilt index file) is usually ready long before the first question shows.
+        val tLoad0 = SystemClock.uptimeMillis()
+        Thread {
+            try {
+                val b = Bank.load(this)
+                if (bank == null) bank = b
+                val ms = SystemClock.uptimeMillis() - tLoad0
+                android.util.Log.i("Perf", "bank ready in ${ms}ms size=${b.size}")
+                try { Diagnostics.i("PERF", "bank ready in ${ms}ms size=${b.size}") } catch (_: Exception) {}
+            } catch (_: Exception) {}
+        }.start()
         h.removeCallbacks(tick)
         h.post(tick)
         try { Notifier.ensureChannel(this); Notifier.update(this, true) } catch (_: Exception) {}
@@ -582,7 +592,12 @@ class BotService : AccessibilityService() {
 
         val b = if (useMadinah) madinahBank ?: Bank.load(this, madinahOnly = true).also { madinahBank = it }
             else bank ?: Bank.load(this).also { bank = it }
-        when (val d = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess && !useMadinah)) {
+        val tDecide0 = SystemClock.uptimeMillis()
+        val d0 = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess && !useMadinah)
+        val decideMs = SystemClock.uptimeMillis() - tDecide0
+        android.util.Log.i("Perf", "decide in ${decideMs}ms (question stable for ${now - stableAt}ms)")
+        try { Diagnostics.i("PERF", "decide in ${decideMs}ms") } catch (_: Exception) {}
+        when (val d = d0) {
             is Decision.Unsure -> {
                 // Not in the library: look it up online (Arabic Wikipedia) before giving up.
                 if (store.web && !useMadinah && !d.why.startsWith("المكتبة")) {
@@ -639,7 +654,8 @@ class BotService : AccessibilityService() {
                 }
                 store.append(
                     "✋ وقفت عند: ${q.text}\n   السبب: ${d.why}\n   الخيارات: " +
-                        opts.joinToString(" | ") { it.text }
+                        opts.joinToString(" | ") { it.text } +
+                        (if (d.sugs.isNotEmpty()) "\n   أقرب أسئلة في المكتبة: " + d.sugs.joinToString(" · ") else "")
                 )
                 store.unsure = store.unsure + 1
                 store.lastNote = "؟ وقفت: مش متأكد"
@@ -650,7 +666,8 @@ class BotService : AccessibilityService() {
             is Decision.Pick -> {
                 val chosen = opts[d.index]
                 clickNode(chosen.node)
-                val np = Pending(q.text, chosen.text + (if (d.guessed) " (تخمين)" else ""))
+                val mark = if (d.guessed) " (تخمين)" else if (d.lowConf) " (تأكد)" else ""
+                val np = Pending(q.text, chosen.text + mark)
                 np.raw = chosen.text
                 np.optNorm = chosen.norm
                 np.selectedAt = now
