@@ -17,7 +17,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Self-update: on app start and (throttled) every 5 minutes in the background, reads the latest
+ * Self-update: on app start and (throttled) every 6 hours in the background, reads the latest
  * published build from GitHub and compares it with this install's versionCode. The release tag
  * "latest" always moves to the published commit, so that tag's build.gradle.kts carries the exact
  * versionCode of the published APK; if that fetch fails, the APK publish time is the fallback.
@@ -30,7 +30,7 @@ object UpdateChecker {
 
     private const val API = "https://api.github.com/repos/faressaber2/nusuk-bot/releases/tags/latest"
     private const val GRADLE_AT_LATEST = "https://raw.githubusercontent.com/faressaber2/nusuk-bot/latest/app/build.gradle.kts"
-    private const val INTERVAL = 5L * 60 * 1000 - 5000L
+    private const val INTERVAL = 6L * 60 * 60 * 1000 - 60_000L
     private const val PREFS = "update_checker"
     private const val NOTIFY_ID = 1007
     const val ACTION_UPDATE = "com.example.nusukbot.UPDATE"
@@ -64,7 +64,7 @@ object UpdateChecker {
             .apply()
     }
 
-    /** Throttled entry point (App start + any process start). force=true skips the 5-minute gap. */
+    /** Throttled entry point (App start + any process start). force=true skips the 6-hour gap. */
     fun autoCheck(ctx: Context, force: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!force && now - lastCheck(ctx) < INTERVAL) return
@@ -80,6 +80,31 @@ object UpdateChecker {
                 val apk = downloaded(ctx, info) ?: download(ctx, info)
                 if (apk != null) notifyUpdate(ctx, info)
             } catch (_: Throwable) {}
+        }.start()
+    }
+
+    /** Manual "check now" from settings: always checks, downloads in the background, reports via onDone(message, updateReady). */
+    fun checkNow(a: android.app.Activity, onDone: (String, Boolean) -> Unit) {
+        markChecked(a)
+        Thread {
+            var msg: String
+            var ready = false
+            try {
+                if (!online(a)) {
+                    msg = "مفيش نت دلوقتي. جرّب تاني."
+                } else {
+                    val info = fetchLatest()
+                    if (info == null) msg = "مقدرتش أوصل لسيرفر التحديثات. جرّب تاني."
+                    else if (!isNewer(a, info)) msg = "أنت على آخر إصدار."
+                    else {
+                        val apk = downloaded(a, info) ?: download(a, info)
+                        if (apk != null) { ready = true; msg = "فيه تحديث جديد جاهز للتثبيت." }
+                        else msg = "فيه تحديث بس التحميل فشل. جرّب تاني."
+                    }
+                }
+            } catch (e: Throwable) { msg = "حصل خطأ مؤقت. جرّب تاني." }
+            val m = msg; val r = ready
+            a.runOnUiThread { try { onDone(m, r) } catch (_: Throwable) {} }
         }.start()
     }
 
