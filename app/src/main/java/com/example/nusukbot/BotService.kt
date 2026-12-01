@@ -742,13 +742,15 @@ class BotService : AccessibilityService() {
                     }
                     webKey = ""
                 }
-                if (store.guess) {
-                    // Never leave a question unanswered: take the nearest library candidate, and say so clearly in the log.
-                    val be = try { b.bestEffort(q.text, opts.map { it.text }) } catch (_: Throwable) { null }
+                run {
+                    // Never leave a question unanswered (Fares's order: no stopping on a question, even with the guess setting off): take the nearest library candidate, and say so clearly in the log.
+                    val be0 = try { b.bestEffort(q.text, opts.map { it.text }) } catch (_: Throwable) { null }
+                    // No candidate at all: a random option.
+                    val be = be0 ?: BestEffort((Math.random() * opts.size).toInt().coerceIn(0, opts.size - 1), -1, 0.0, 0.0, "-", "-")
                     if (be != null) {
                         val chosen = opts[be.index.coerceIn(0, opts.size - 1)]
                         try {
-                            Diagnostics.w("LOW_CONF_PICK", "q=" + q.text + " | picked=" + chosen.text + " | cand#" + be.entryId + " q=" + be.candQ + " a=" + be.candA +
+                            Diagnostics.w(if (be0 == null) "RANDOM_PICK" else "LOW_CONF_PICK", "q=" + q.text + " | picked=" + chosen.text + " | cand#" + be.entryId + " q=" + be.candQ + " a=" + be.candA +
                                 " | qScore=" + String.format("%.2f", be.qScore) + " optScore=" + String.format("%.2f", be.optScore) + " | why=" + d.why)
                         } catch (_: Exception) {}
                         store.append("⚠️ تخمين تحت الحد: ${q.text.take(60)} ← ${chosen.text.take(30)} (أقرب سؤال #${be.entryId} سكور ${String.format("%.2f", be.qScore)})")
@@ -821,7 +823,7 @@ class BotService : AccessibilityService() {
                 showPill("✗ النتيجة مش صحيحة", PILL_BAD)
                 try { Notifier.update(this, true) } catch (_: Exception) {}
                 // Keep going after a wrong guess, but stop if it keeps happening.
-                if (!store.guess || store.wrongStreak >= 3) {
+                if (store.wrongStreak >= 10) {
                     stop("النتيجة مش \"إجابتك صحيحة\" — وقفت", items)
                     return
                 }
