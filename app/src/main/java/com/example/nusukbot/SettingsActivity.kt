@@ -76,7 +76,7 @@ class SettingsActivity : Activity() {
         sv.post { Ui.staggerIn(body) }
     }
 
-    /** الإصدار الحالي وآخر فحص للتحديث (المتطلع عليه UpdateChecker كل ٦ ساعات). */
+    /** الإصدار الحالي وآخر فحص للتحديث (المتطلع عليه UpdateChecker كل ٥ دقايق). */
     private fun buildVersionCard(): View {
         val c = Ui.card(this, pal)
         c.addView(Ui.sectionTitle(this, pal, "التحديثات"))
@@ -87,7 +87,7 @@ class SettingsActivity : Activity() {
         } catch (e: Throwable) { "?" }
         c.addView(Ui.sectionHint(this, pal,
             "الإصدار $ver — آخر فحص: ${UpdateChecker.lastCheckText(this)}"))
-        c.addView(Ui.sectionHint(this, pal, "التطبيق بيفحص نفسه تلقائيًا كل ٦ ساعات، ولو لقى نسخة أحدث بينزّلها ويعرض زر تحديث الآن."))
+        c.addView(Ui.sectionHint(this, pal, "التطبيق بيفحص نفسه تلقائيًا كل ٥ دقايق، ولو لقى نسخة أحدث بينزّلها ويعرض زر تحديث الآن."))
         return c
     }
 
