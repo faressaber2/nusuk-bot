@@ -249,6 +249,15 @@ class Bank(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Decision>): Boolean = size > 32
     }
 
+    /** Builds the stem index and runs a few dummy questions so the JIT has compiled the scoring path before a real one arrives. */
+    fun warm() {
+        stemIndex.size
+        val sample = entries.asSequence().mapNotNull { it.qAr.firstOrNull() }.filter { it.length > 8 }.take(6).toList()
+        for (q in sample) {
+            try { decideCore(Matcher.norm(q), listOf("أ", "ب", "ج"), false) } catch (_: Throwable) {}
+        }
+    }
+
     /** Returns which option to tap, or Unsure (the bot then stops instead of guessing). */
     fun decide(
         question: String,
