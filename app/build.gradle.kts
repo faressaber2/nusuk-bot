@@ -199,3 +199,5 @@ tasks.register("generateBankIndex") {
     }
 }
 tasks.matching { it.name == "preBuild" || it.name == "testDebugUnitTest" }.configureEach { dependsOn("generateBankIndex") }
+
+tasks.withType<Test>().configureEach { testLogging { showStandardStreams = true } }
