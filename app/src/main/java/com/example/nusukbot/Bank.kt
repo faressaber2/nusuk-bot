@@ -74,7 +74,7 @@ class Bank(
                     aSets.add(`as`)
                     val tri = f[10].split('\u0001')
                     for (i in qAr.indices) if (i < tri.size && tri[i].isNotEmpty()) {
-                        Matcher.seedGrams(qAr[i], tri[i].split(' ').filter { it.isNotEmpty() }.toSet())
+                        Matcher.seedGrams(qAr[i], tri[i].split('\u0002').filter { it.isNotEmpty() }.toSet())
                     }
                 }
             }
