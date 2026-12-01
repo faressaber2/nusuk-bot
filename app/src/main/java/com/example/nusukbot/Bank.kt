@@ -14,6 +14,8 @@ class Entry(
     val cat: String = ""
 )
 
+class BestEffort(val index: Int, val entryId: Int, val qScore: Double, val optScore: Double, val candQ: String, val candA: String)
+
 sealed class Decision {
     class Pick(val index: Int, val entryId: Int, val score: Double, val guessed: Boolean = false, val lowConf: Boolean = false) : Decision()
     class Unsure(val why: String, val sugs: List<String> = emptyList()) : Decision()
@@ -206,14 +208,65 @@ class Bank(
         }
     }
 
-    @Volatile private var qmCache: Pair<String, Int> = Pair("", 0)
+    /** Proper names (companions, caliphs, wives, battles, groups). Question and entry that name different ones must not match. */
+    private val nameKeys = listOf(
+        "ابو بكر", "ابو طالب", "ابو جهل", "ابو سفيان", "ابو لهب", "ابو عبيده", "عثمان", "خلافه عمر", "عمر بن الخطاب", "الفاروق",
+        "علي بن", "خلافه علي", "خديجه", "عائشه", "حفصه", "سوده", "زينب", "ام سلمه", "ام حبيبه", "صفيه", "جويريه", "ميمونه", "ماريه",
+        "فاطمه", "رقيه", "ام كلثوم", "حمزه", "جعفر", "زيد", "بلال", "خالد", "طلحه", "الزبير", "معاويه", "ابراهيم", "القاسم", "عبد الله بن",
+        "بدر", "غزوه احد", "معركه احد", "جبل احد", "الخندق", "خيبر", "حنين", "تبوك", "مؤته", "فتح مكه", "الحديبيه", "الطائف",
+        "الانصار", "المهاجرين", "الاوس", "الخزرج", "قريش", "اليهود", "قريظه", "النضير", "قينقاع", "الحبشه"
+    )
+
+    private fun nameMask(text: String): Long {
+        var m = 0L
+        for ((i, k) in nameKeys.withIndex()) {
+            if (i >= 63) break
+            if (k.contains(' ')) { if (text.contains(k)) m = m or (1L shl i) }
+            else if (Matcher.hasWord(text, k)) m = m or (1L shl i)
+        }
+        return m
+    }
+
+    private val entNames: LongArray by lazy {
+        LongArray(entries.size) { i ->
+            var m = 0L
+            for (x in entries[i].qAr) m = m or nameMask(Matcher.norm(x))
+            m
+        }
+    }
+
+    private class QMask(val q: String, val phase: Int, val names: Long)
+    @Volatile private var qmCache = QMask("", 0, 0L)
 
     private fun qScoreRaw(idx: Int, q: String, qt: Set<String>): Double {
         val raw = qScoreRaw0(idx, q, qt)
         if (raw <= 0.45) return raw
         var c = qmCache
-        if (c.first != q) { c = Pair(q, phaseMask(q)); qmCache = c }
-        return if (maskClash(c.second, entPhase[idx])) minOf(raw, 0.45) else raw
+        if (c.q != q) { c = QMask(q, phaseMask(q), nameMask(q)); qmCache = c }
+        if (maskClash(c.phase, entPhase[idx])) return minOf(raw, 0.45)
+        val en = entNames[idx]
+        if (c.names != 0L && en != 0L && (c.names and en) == 0L) return minOf(raw, 0.45)
+        return raw
+    }
+
+    /** Last resort when nothing clears the threshold: the best of the nearest library questions, even if weak. */
+    fun bestEffort(question: String, options: List<String>): BestEffort? {
+        val q = Matcher.norm(question)
+        val opts = options.map { Matcher.norm(Matcher.stripOptLabel(it)) }
+        if (opts.isEmpty() || entries.isEmpty()) return null
+        val arabic = Matcher.isArabic(q)
+        val qt = Matcher.content(q)
+        val ots = opts.map { Matcher.content(it) }
+        val ids = if (arabic) candidates(qt).ifEmpty { entries.indices.toList() } else entries.indices.toList()
+        val scored = scoreAll(ids, q, qt, arabic, Matcher.isNegated(q)).take(5)
+        var bi = -1; var bo = 0; var bv = -1.0; var bs = 0.0; var bt = 0.0
+        for ((idx, s) in scored) {
+            val (ti, top, _) = chooseOption(idx, opts, ots)
+            val v = 0.5 * s + 0.5 * top
+            if (v > bv) { bv = v; bi = idx; bo = ti; bs = s; bt = top }
+        }
+        if (bi < 0) return null
+        return BestEffort(bo, entries[bi].id, bs, bt, entries[bi].qAr.firstOrNull() ?: "", entries[bi].aAr.firstOrNull() ?: "")
     }
 
     private fun qScoreRaw0(idx: Int, q: String, qt: Set<String>): Double {
@@ -296,6 +349,7 @@ class Bank(
     fun warm() {
         stemIndex.size
         entPhase.size
+        entNames.size
         val sample = entries.asSequence().mapNotNull { it.qAr.firstOrNull() }.filter { it.length > 8 }.take(6).toList()
         for (q in sample) {
             try { decideCore(Matcher.norm(q), listOf("أ", "ب", "ج"), false) } catch (_: Throwable) {}
