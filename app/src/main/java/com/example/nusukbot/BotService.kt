@@ -76,6 +76,30 @@ class BotService : AccessibilityService() {
     private lateinit var store: Store
     private var bank: Bank? = null
     private var madinahBank: Bank? = null
+    private var preload: Thread? = null
+    private val bankLock = Any()
+
+    /** Both banks come from one background load at service start. A question that arrives
+     *  before it finishes waits for that load instead of parsing the index a second time. */
+    private fun getBank(madinah: Boolean): Bank {
+        if (madinah) madinahBank?.let { return it } else bank?.let { return it }
+        synchronized(bankLock) {
+            val p = preload
+            if (p != null && p.isAlive) try { p.join(15000) } catch (_: Exception) {}
+            if (madinah) {
+                madinahBank?.let { return it }
+                val b = bank ?: Bank.load(this).also { bank = it }
+                val m = b.onlyMadinah()
+                madinahBank = m
+                return m
+            }
+            bank?.let { return it }
+            val b = Bank.load(this)
+            bank = b
+            if (madinahBank == null) madinahBank = b.onlyMadinah()
+            return b
+        }
+    }
 
     private var nextAt = 0L
     private var categorySession = -1L
@@ -212,16 +236,20 @@ class BotService : AccessibilityService() {
         try { Diagnostics.init(this); Diagnostics.i("SERVICE", "connected, pkg=${store.pkg.ifEmpty { "-" }}") } catch (_: Exception) {}
         // Load the question bank in the background: the service comes up instantly and the
         // bank (one prebuilt index file) is usually ready long before the first question shows.
+        // The Madinah view is derived from it in memory, so a Madinah question never re-parses.
         val tLoad0 = SystemClock.uptimeMillis()
-        Thread {
+        val t = Thread {
             try {
                 val b = Bank.load(this)
                 if (bank == null) bank = b
+                if (madinahBank == null) madinahBank = b.onlyMadinah()
                 val ms = SystemClock.uptimeMillis() - tLoad0
                 android.util.Log.i("Perf", "bank ready in ${ms}ms size=${b.size}")
                 try { Diagnostics.i("PERF", "bank ready in ${ms}ms size=${b.size}") } catch (_: Exception) {}
             } catch (_: Exception) {}
-        }.start()
+        }
+        preload = t
+        t.start()
         h.removeCallbacks(tick)
         h.post(tick)
         try { Notifier.ensureChannel(this); Notifier.update(this, true) } catch (_: Exception) {}
@@ -590,12 +618,11 @@ class BotService : AccessibilityService() {
         // Same text on screen for a short moment = the card finished rendering.
         if (now - stableAt < d(500).coerceAtLeast(100L)) return
 
-        val b = if (useMadinah) madinahBank ?: Bank.load(this, madinahOnly = true).also { madinahBank = it }
-            else bank ?: Bank.load(this).also { bank = it }
+        val b = getBank(useMadinah)
         val tDecide0 = SystemClock.uptimeMillis()
         val d0 = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess && !useMadinah)
         val decideMs = SystemClock.uptimeMillis() - tDecide0
-        android.util.Log.i("Perf", "decide in ${decideMs}ms (question stable for ${now - stableAt}ms)")
+        android.util.Log.i("Perf", "decide in ${decideMs}ms bank=${b.size} madinah=$useMadinah (question stable for ${now - stableAt}ms)")
         try { Diagnostics.i("PERF", "decide in ${decideMs}ms") } catch (_: Exception) {}
         when (val d = d0) {
             is Decision.Unsure -> {
