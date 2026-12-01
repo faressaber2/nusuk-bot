@@ -193,11 +193,13 @@ class Bank(
         return m
     }
 
+    /** Secret/open must agree both ways. Makkah/Madinah, before/after and first/last clash only when opposite
+     *  (a synonym like يثرب = المدينة or a shorter phrasing must still match). */
     private fun maskClash(qm: Int, em: Int): Boolean {
-        if (((qm xor em) and 63) != 0) return true
-        if ((qm and 64) != 0 && (em and 128) != 0 && (em and 64) == 0) return true
-        if ((qm and 128) != 0 && (em and 64) != 0 && (em and 128) == 0) return true
-        return false
+        if (((qm xor em) and 3) != 0) return true
+        fun opp(a: Int, b: Int): Boolean =
+            ((qm and a) != 0 && (em and b) != 0 && (em and a) == 0) || ((qm and b) != 0 && (em and a) != 0 && (em and b) == 0)
+        return opp(4, 8) || opp(16, 32) || opp(64, 128)
     }
 
     private val entPhase: IntArray by lazy {
