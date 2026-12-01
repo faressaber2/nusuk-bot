@@ -77,6 +77,13 @@ class BotService : AccessibilityService() {
     private var bank: Bank? = null
     private var madinahBank: Bank? = null
     private var preload: Thread? = null
+    // Light background update probe every 5 minutes: the check itself runs on its own thread.
+    private val updateTick = object : Runnable {
+        override fun run() {
+            try { UpdateChecker.autoCheck(this@BotService) } catch (_: Throwable) {}
+            h.postDelayed(this, 5L * 60 * 1000)
+        }
+    }
     private val bankLock = Any()
 
     /** Both banks come from one background load at service start. A question that arrives
@@ -252,6 +259,8 @@ class BotService : AccessibilityService() {
         t.start()
         h.removeCallbacks(tick)
         h.post(tick)
+        h.removeCallbacks(updateTick)
+        h.postDelayed(updateTick, 60_000L)
         try { Notifier.ensureChannel(this); Notifier.update(this, true) } catch (_: Exception) {}
         try { evalPackage(rootInActiveWindow?.packageName?.toString() ?: "") } catch (_: Exception) {}
     }
