@@ -173,12 +173,29 @@ class Bank(
         return qScoreRaw(idx, q, qt)
     }
 
-    /** Secret (1) vs open (2) phase of the call: "كم استمرت الدعوة سرا" must never match "كم استمرت الدعوة في مكة" (3 years vs 13). */
+    /**
+     * Constraint words in a question. Bits 1..32 are strict (the question and the entry must agree on them):
+     * secret/open call, Makkah/Madinah, before/after. Bits 64/128 (first/last) only clash when they are opposite.
+     * Example: "كم استمرت الدعوة سرا" (3 years) must never match "كم استمرت الدعوة في مكة" (13 years).
+     */
     private fun phaseMask(text: String): Int {
         var m = 0
-        if (text.contains("سر")) { if (Matcher.hasWord(text, "سرا") || (text.contains("دعو") && Matcher.hasWord(text, "سريه"))) m = m or 1 }
-        if (text.contains("جهر")) { if (Matcher.hasWord(text, "جهرا") || (text.contains("دعو") && Matcher.hasWord(text, "جهريه"))) m = m or 2 }
+        if (text.contains("سر") && (Matcher.hasWord(text, "سرا") || (text.contains("دعو") && Matcher.hasWord(text, "سريه")))) m = m or 1
+        if (text.contains("جهر") && (Matcher.hasWord(text, "جهرا") || (text.contains("دعو") && Matcher.hasWord(text, "جهريه")))) m = m or 2
+        if (text.contains("مك") && Matcher.hasWord(text, "مكه")) m = m or 4
+        if (text.contains("مدين") && Matcher.hasWord(text, "المدينه")) m = m or 8
+        if (text.contains("قبل") && Matcher.hasWord(text, "قبل")) m = m or 16
+        if (text.contains("بعد") && Matcher.hasWord(text, "بعد")) m = m or 32
+        if (text.contains("اول") && Matcher.hasWord(text, "اول")) m = m or 64
+        if (text.contains("اخر") && Matcher.hasWord(text, "اخر")) m = m or 128
         return m
+    }
+
+    private fun maskClash(qm: Int, em: Int): Boolean {
+        if (((qm xor em) and 63) != 0) return true
+        if ((qm and 64) != 0 && (em and 128) != 0 && (em and 64) == 0) return true
+        if ((qm and 128) != 0 && (em and 64) != 0 && (em and 128) == 0) return true
+        return false
     }
 
     private val entPhase: IntArray by lazy {
@@ -189,11 +206,14 @@ class Bank(
         }
     }
 
+    @Volatile private var qmCache: Pair<String, Int> = Pair("", 0)
+
     private fun qScoreRaw(idx: Int, q: String, qt: Set<String>): Double {
         val raw = qScoreRaw0(idx, q, qt)
         if (raw <= 0.45) return raw
-        val qm = phaseMask(q)
-        return if (qm != entPhase[idx]) minOf(raw, 0.45) else raw
+        var c = qmCache
+        if (c.first != q) { c = Pair(q, phaseMask(q)); qmCache = c }
+        return if (maskClash(c.second, entPhase[idx])) minOf(raw, 0.45) else raw
     }
 
     private fun qScoreRaw0(idx: Int, q: String, qt: Set<String>): Double {
