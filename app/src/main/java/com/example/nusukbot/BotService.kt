@@ -633,7 +633,7 @@ class BotService : AccessibilityService() {
 
         val parsed = parseQuestion(items)
         if (parsed == null) {
-            unknown(items)
+            unknown(items, true)
             return
         }
         val (q, opts) = parsed
@@ -1253,11 +1253,20 @@ class BotService : AccessibilityService() {
         return false
     }
 
-    private fun unknown(items: List<Item>) {
+    private fun unknown(items: List<Item>, questionScreen: Boolean = false) {
         val now = SystemClock.uptimeMillis()
         if (unknownSince == 0L) {
             unknownSince = now
-            try { Diagnostics.w("UNKNOWN", "no match for: " + items.joinToString(" | ") { it.text.take(30) }.take(200)) } catch (_: Exception) {}
+            try {
+                if (questionScreen && store.running) {
+                    // Real failure: the check button is on screen but no question + options could be read. Full dump, no cut.
+                    Diagnostics.w("PARSE_FAIL", "items=" + items.size + " :: " + items.joinToString(" || ") {
+                        "[" + it.text + " | " + it.cls + " | click=" + it.clickable + " | " + it.rect.flattenToString() + "]"
+                    })
+                } else {
+                    Diagnostics.i("SCREEN_OTHER", "not a question screen: " + items.joinToString(" | ") { it.text.take(30) }.take(160))
+                }
+            } catch (_: Exception) {}
         }
         // A navigation tap that led nowhere gets retried at the same coordinates before anything else.
         val w = tapWatch
