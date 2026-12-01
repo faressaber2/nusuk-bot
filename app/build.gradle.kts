@@ -198,5 +198,4 @@ tasks.register("generateBankIndex") {
         logger.lifecycle("bank_index.txt: $rows rows, ${out.length()} bytes")
     }
 }
-tasks.named("preBuild") { dependsOn("generateBankIndex") }
-tasks.named("testDebugUnitTest") { dependsOn("generateBankIndex") }
+tasks.matching { it.name == "preBuild" || it.name == "testDebugUnitTest" }.configureEach { dependsOn("generateBankIndex") }
