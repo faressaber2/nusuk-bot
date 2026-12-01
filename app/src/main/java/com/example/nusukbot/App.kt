@@ -34,5 +34,7 @@ class App : Application() {
         } catch (_: Throwable) {}
         // فحص التحديث التلقائي: بيشتغل مع أي إقلاع للتطبيق أو الخدمة، ومخنوق لمرة كل ٦ ساعات
         try { UpdateChecker.autoCheck(this) } catch (_: Throwable) {}
+        // عدّاد تثبيت مجهول: مرة واحدة لكل تثبيت، من غير أي بيانات شخصية، وفشله مبيأثرش على البوت
+        try { Telemetry.firstRun(this) } catch (_: Throwable) {}
     }
 }
