@@ -122,6 +122,8 @@ class BotService : AccessibilityService() {
     private var switchClosed = false
     private var switchBack = false
     private var lastKey = ""
+    private var qSeenAt = 0L
+    private var lastQTotal = 0L
     private var stable = 0
     private var stableAt = 0L
     private var unknownSince = 0L
@@ -253,6 +255,8 @@ class BotService : AccessibilityService() {
                 val b = Bank.load(this)
                 if (bank == null) bank = b
                 if (madinahBank == null) madinahBank = b.onlyMadinah()
+                // Warm both banks now (stem index + JIT of the scoring path) so the first real question is not the slow one.
+                try { b.warm(); madinahBank?.warm() } catch (_: Throwable) {}
                 val ms = SystemClock.uptimeMillis() - tLoad0
                 loadMs = ms
                 android.util.Log.i("Perf", "bank ready in ${ms}ms size=${b.size}")
@@ -638,6 +642,8 @@ class BotService : AccessibilityService() {
             lastKey = key
             stable = 1
             stableAt = now
+            if (qSeenAt > 0L) lastQTotal = now - qSeenAt
+            qSeenAt = now
             return
         }
         // Same text on screen for a short moment = the card finished rendering.
@@ -649,7 +655,7 @@ class BotService : AccessibilityService() {
         val decideMs = SystemClock.uptimeMillis() - tDecide0
         android.util.Log.i("Perf", "decide in ${decideMs}ms bank=${b.size} madinah=$useMadinah (question stable for ${now - stableAt}ms)")
         try { Diagnostics.i("PERF", "decide in ${decideMs}ms") } catch (_: Exception) {}
-        try { store.perf = "⏱ قراءة الشاشة ${scanMs}ms · قرار ${decideMs}ms · مكتبة ${b.size} (تحميل ${loadMs}ms) · بطء x" + latFactor().toString().take(3) } catch (_: Exception) {}
+        try { store.perf = "⏱ قراءة الشاشة ${scanMs}ms · قرار ${decideMs}ms · مكتبة ${b.size} (تحميل ${loadMs}ms) · بطء x" + latFactor().toString().take(3) + " · سؤال كامل ${lastQTotal}ms · لحد الضغط ${now - qSeenAt}ms" } catch (_: Exception) {}
         when (val d = d0) {
             is Decision.Unsure -> {
                 // Not in the library: look it up online (Arabic Wikipedia) before giving up.
@@ -804,9 +810,9 @@ class BotService : AccessibilityService() {
         val screenH = resources.displayMetrics.heightPixels
         val cand = items.filter {
             it.norm.isNotEmpty() &&
-                !it.norm.matches(Regex("\\d+")) &&
+                !it.norm.matches(Regex("[\\d٠-٩\\s/:.\\-]+")) &&
                 !isCheckBtn(it) &&
-                !it.norm.startsWith(sHint) &&
+                !it.norm.contains(sHint) &&
                 it.rect.height() < screenH * 0.4
         }.sortedBy { it.rect.top }
         if (cand.size < 3) return null
@@ -832,8 +838,25 @@ class BotService : AccessibilityService() {
             rest = rest.drop(1)
         }
         val opts = rest.filter { it.rect.top >= bottom - dp(6) }
-        if (opts.size < 2 || opts.size > 6) return null
+        if (opts.size < 2 || opts.size > 6) return parseByClickable(cand)
         return Pair(q, opts)
+    }
+
+    /** Fallback when the geometry guess fails: options = the clickable rows, question = the text lines just above them. */
+    private fun parseByClickable(cand: List<Item>): Pair<Item, List<Item>>? {
+        val clk = cand.filter { it.clickable }
+        if (clk.size < 2 || clk.size > 6) return null
+        val firstTop = clk.minOf { it.rect.top }
+        val above = cand.filter { !it.clickable && it.rect.bottom <= firstTop + dp(6) && it.norm.length > 6 }
+        if (above.isEmpty()) return null
+        val qs = above.sortedBy { it.rect.top }.takeLast(3)
+        var q = qs[0]
+        for (x in qs.drop(1)) {
+            val r = Rect(q.rect)
+            r.bottom = x.rect.bottom
+            q = Item(q.text + " " + x.text, q.norm + " " + x.norm, r, q.node, q.cls, q.clickable)
+        }
+        return Pair(q, clk.sortedBy { it.rect.top })
     }
 
     // ------------------------------------------------------------------ safety
