@@ -21,8 +21,6 @@ class PerfBenchTest {
             entries.add(Entry(id, f[2], f[3], qAr, aAr, f[6].split('\u0001').filter { it.isNotEmpty() }, f[7].split('\u0001').filter { it.isNotEmpty() }, f[1]))
             qs.add(f[8].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() })
             ass.add(f[9].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() })
-            val tri = f[10].split('\u0001')
-            for (i in qAr.indices) if (i < tri.size && tri[i].isNotEmpty()) Matcher.seedGrams(qAr[i], tri[i].split('\u0002').filter { it.isNotEmpty() }.toSet())
         }
         return Bank(entries, qs, ass)
     }
