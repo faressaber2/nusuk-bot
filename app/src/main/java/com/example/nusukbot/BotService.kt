@@ -113,6 +113,7 @@ class BotService : AccessibilityService() {
     private var nextAt = 0L
     private var categorySession = -1L
     private var useMadinah = false
+    private var playedMadinah = false
     private var openingCategory = ""
     private var doorStage = 0
     private var lastDoorAt = 0L
@@ -233,7 +234,7 @@ class BotService : AccessibilityService() {
 
     /** Every wait is scaled by the speed mode and by how slow the phone/network has proven to be. */
     private fun d(ms: Long): Long = (ms * store.speedFactor * latFactor()).toLong().coerceAtLeast(60L)
-    private fun period(): Long = d(600L).coerceAtLeast(100L)
+    private fun period(): Long = d(450L).coerceAtLeast(100L)
 
     /** 1.0 until enough transitions were measured; then 0.8 (fast phone) .. 2.5 (slow phone). */
     private fun latFactor(): Double = if (latSamples < 3) 1.0 else latEma.coerceIn(0.8, 2.5)
@@ -345,6 +346,7 @@ class BotService : AccessibilityService() {
         if (categorySession != store.startedAt) {
             categorySession = store.startedAt
             useMadinah = false
+            playedMadinah = false
             openingCategory = ""
             switchToMadinah = false
         }
@@ -473,7 +475,7 @@ class BotService : AccessibilityService() {
             stop("نسك عرض رسالة خطأ؛ وقفت لحماية المفاتيح من إعادة المحاولة. اقفل الرسالة يدويًا لما تراجعها", items, bringApp = false)
             return
         }
-        if (state == ST_QUESTION || state == ST_RESULT) { openingCategory = ""; doorStage = 0 }
+        if (state == ST_QUESTION || state == ST_RESULT) { openingCategory = ""; doorStage = 0; if (useMadinah) playedMadinah = true }
         if (openingCategory.isNotEmpty() && state == ST_UNKNOWN) {
             if (now - lastDoorAt > 20000L) stop("تحميل القسم لم يكتمل؛ وقفت من غير تكرار فتح الباب", items, bringApp = false)
             return
@@ -525,6 +527,12 @@ class BotService : AccessibilityService() {
                 doorStage = 0
                 unknownSince = 0L
                 if (guard(all, items)) return
+                // Seerah is the main category: after a Madinah round that was played because Seerah failed, try Seerah again.
+                if (useMadinah && playedMadinah && store.seerahFirst && !switchToMadinah) {
+                    useMadinah = false
+                    playedMadinah = false
+                    store.append("↩️ رجعت أجرّب السيرة تاني بعد دور المدينة")
+                }
                 val b = items.firstOrNull {
                     if (useMadinah) it.norm.contains(Matcher.norm("المدينة المنورة")) || it.norm.contains(Matcher.norm("المسجد النبوي"))
                     else it.norm.contains("سيره")
@@ -633,7 +641,7 @@ class BotService : AccessibilityService() {
             return
         }
         // Same text on screen for a short moment = the card finished rendering.
-        if (now - stableAt < d(500).coerceAtLeast(100L)) return
+        if (now - stableAt < d(350).coerceAtLeast(100L)) return
 
         val b = getBank(useMadinah) ?: run { nextAt = now + 300L; return }
         val tDecide0 = SystemClock.uptimeMillis()
