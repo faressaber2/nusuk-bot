@@ -63,7 +63,9 @@ class PerfBenchTest {
 
     @Test
     fun perQuestionTime() {
+        val tl = System.nanoTime()
         val bank = load()
+        println("PERFBENCH index parse (JVM, one-time at start) = ${(System.nanoTime() - tl) / 1000000} ms")
         val mad = bank.onlyMadinah()
         val qs = samples()
         run(bank, qs.take(5), true); run(bank, qs.take(5), false) // warm-up
@@ -75,7 +77,7 @@ class PerfBenchTest {
         println("PERFBENCH full-bank   old(full scan) ms/q = ${"%.2f".format(rf.first)}   new(candidates) ms/q = ${"%.2f".format(rn.first)}")
         println("PERFBENCH madinah     old(full scan) ms/q = ${"%.2f".format(mf.first)}   new(candidates) ms/q = ${"%.2f".format(mn.first)}")
         var same = 0
-        for (i in rf.second.indices) if (rf.second[i] == rn.second[i]) same++
+        for (i in rf.second.indices) { if (rf.second[i] == rn.second[i]) same++ else println("PERFBENCH DIFF q='${qs[i].q}' old=${rf.second[i]} new=${rn.second[i]}") }
         println("PERFBENCH same answer old vs new: $same / ${qs.size}")
         assertTrue(qs.size >= 30)
     }
