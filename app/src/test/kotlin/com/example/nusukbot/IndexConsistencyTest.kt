@@ -33,7 +33,7 @@ class IndexConsistencyTest {
             val aAll = (f[5].split('\u0001').filter { it.isNotEmpty() }) + listOf(f[3]).filter { it.isNotEmpty() }
             val qStems = f[8].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
             val aStems = f[9].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
-            val qTri = f[10].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
+            val qTri = f[10].split('\u0001').map { v -> v.split('\u0002').filter { it.isNotEmpty() }.toSet() }
             assertEquals("q variant count, id=${f[0]}", qAr.size, qStems.size)
             assertEquals("a variant count, id=${f[0]}", aAll.size, aStems.size)
             assertEquals("q trigram count, id=${f[0]}", qAr.size, qTri.size)
