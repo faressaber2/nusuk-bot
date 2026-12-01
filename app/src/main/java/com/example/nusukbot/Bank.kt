@@ -173,7 +173,30 @@ class Bank(
         return qScoreRaw(idx, q, qt)
     }
 
+    /** Secret (1) vs open (2) phase of the call: "كم استمرت الدعوة سرا" must never match "كم استمرت الدعوة في مكة" (3 years vs 13). */
+    private fun phaseMask(text: String): Int {
+        var m = 0
+        if (text.contains("سر")) { if (Matcher.hasWord(text, "سرا") || (text.contains("دعو") && Matcher.hasWord(text, "سريه"))) m = m or 1 }
+        if (text.contains("جهر")) { if (Matcher.hasWord(text, "جهرا") || (text.contains("دعو") && Matcher.hasWord(text, "جهريه"))) m = m or 2 }
+        return m
+    }
+
+    private val entPhase: IntArray by lazy {
+        IntArray(entries.size) { i ->
+            var m = 0
+            for (x in entries[i].qAr) m = m or phaseMask(Matcher.norm(x))
+            m
+        }
+    }
+
     private fun qScoreRaw(idx: Int, q: String, qt: Set<String>): Double {
+        val raw = qScoreRaw0(idx, q, qt)
+        if (raw <= 0.45) return raw
+        val qm = phaseMask(q)
+        return if (qm != entPhase[idx]) minOf(raw, 0.45) else raw
+    }
+
+    private fun qScoreRaw0(idx: Int, q: String, qt: Set<String>): Double {
         val e = entries[idx]
         var d = 0.0
         var f = 0.0
@@ -252,6 +275,7 @@ class Bank(
     /** Builds the stem index and runs a few dummy questions so the JIT has compiled the scoring path before a real one arrives. */
     fun warm() {
         stemIndex.size
+        entPhase.size
         val sample = entries.asSequence().mapNotNull { it.qAr.firstOrNull() }.filter { it.length > 8 }.take(6).toList()
         for (q in sample) {
             try { decideCore(Matcher.norm(q), listOf("أ", "ب", "ج"), false) } catch (_: Throwable) {}
