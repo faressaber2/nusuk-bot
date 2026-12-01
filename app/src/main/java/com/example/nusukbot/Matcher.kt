@@ -10,7 +10,18 @@ object Matcher {
     private val prefixes = listOf("وبال", "ولل", "وال", "بال", "كال", "فال", "لل", "ال", "و", "ب", "ل", "ف")
     private val spaces = Regex("\\s+")
 
+    private val normCache = HashMap<String, String>()
+
+    /** Screen texts repeat on every poll; cache the (regex heavy) normalization of each. */
     fun norm(s: String): String {
+        if (s.length > 400) return normRaw(s)
+        synchronized(normCache) { normCache[s]?.let { return it } }
+        val r = normRaw(s)
+        synchronized(normCache) { if (normCache.size > 3000) normCache.clear(); normCache[s] = r }
+        return r
+    }
+
+    private fun normRaw(s: String): String {
         val sb = StringBuilder()
         for (c0 in s) {
             val c = c0.lowercaseChar()
@@ -68,14 +79,41 @@ object Matcher {
         return out
     }
 
+    private val gramCacheL = HashMap<String, LongArray>()
+
+    /** Sorted distinct trigrams packed into longs: no per-gram objects, so memory stays small on a phone. */
+    private fun gramsL(s: String): LongArray {
+        synchronized(gramCacheL) { gramCacheL[s]?.let { return it } }
+        val t = " $s "
+        val arr: LongArray
+        if (t.length < 3) {
+            arr = longArrayOf(t.hashCode().toLong())
+        } else {
+            val a = LongArray(t.length - 2)
+            for (i in 0..t.length - 3) a[i] = (t[i].code.toLong() shl 32) or (t[i + 1].code.toLong() shl 16) or t[i + 2].code.toLong()
+            a.sort()
+            var n = 0
+            for (i in a.indices) if (i == 0 || a[i] != a[i - 1]) { a[n] = a[i]; n++ }
+            arr = if (n == a.size) a else a.copyOf(n)
+        }
+        synchronized(gramCacheL) { if (gramCacheL.size > 100000) gramCacheL.clear(); gramCacheL[s] = arr }
+        return arr
+    }
+
     /** Dice coefficient over character trigrams (inputs already normalized). */
     fun dice(a: String, b: String): Double {
         if (a.isEmpty() || b.isEmpty()) return 0.0
         if (a == b) return 1.0
-        val ga = grams(a)
-        val gb = grams(b)
+        val ga = gramsL(a)
+        val gb = gramsL(b)
+        var i = 0
+        var j = 0
         var inter = 0
-        for (g in ga) if (g in gb) inter++
+        while (i < ga.size && j < gb.size) {
+            val x = ga[i]
+            val y = gb[j]
+            if (x == y) { inter++; i++; j++ } else if (x < y) i++ else j++
+        }
         return 2.0 * inter / (ga.size + gb.size)
     }
 
