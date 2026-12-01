@@ -74,6 +74,11 @@ class Store(ctx: Context) {
         set(v) { p.edit().putBoolean("guess", v).apply() }
 
     /** When the library has no answer, look the question up online before stopping. */
+    /** After an error-fallback round in Madinah, try Seerah again on the next round (default on). */
+    var seerahFirst: Boolean
+        get() = p.getBoolean("seerahFirst", true)
+        set(v) { p.edit().putBoolean("seerahFirst", v).apply() }
+
     var web: Boolean
         get() = p.getBoolean("web", true)
         set(v) { p.edit().putBoolean("web", v).apply() }
