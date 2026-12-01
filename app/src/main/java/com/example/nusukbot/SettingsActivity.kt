@@ -76,7 +76,7 @@ class SettingsActivity : Activity() {
         sv.post { Ui.staggerIn(body) }
     }
 
-    /** الإصدار الحالي وآخر فحص للتحديث (المتطلع عليه UpdateChecker كل ٥ دقايق). */
+    /** الإصدار الحالي وآخر فحص للتحديث (UpdateChecker كل ٦ ساعات). */
     private fun buildVersionCard(): View {
         val c = Ui.card(this, pal)
         c.addView(Ui.sectionTitle(this, pal, "التحديثات"))
@@ -87,7 +87,36 @@ class SettingsActivity : Activity() {
         } catch (e: Throwable) { "?" }
         c.addView(Ui.sectionHint(this, pal,
             "الإصدار $ver — آخر فحص: ${UpdateChecker.lastCheckText(this)}"))
-        c.addView(Ui.sectionHint(this, pal, "التطبيق بيفحص نفسه تلقائيًا كل ٥ دقايق، ولو لقى نسخة أحدث بينزّلها ويعرض زر تحديث الآن."))
+        c.addView(Ui.sectionHint(this, pal, "التطبيق بيفحص نفسه تلقائيًا كل ٦ ساعات، ولو لقى نسخة أحدث بينزّلها ويعرض زر تحديث الآن."))
+        val btn = Ui.outlineButton(this, pal, "البحث عن تحديث", R.drawable.ic_help) {}
+        btn.setOnClickListener {
+            btn.isEnabled = false
+            Toast.makeText(this, Loc.s("بدور على تحديث..."), Toast.LENGTH_SHORT).show()
+            UpdateChecker.checkNow(this) { msg, ready ->
+                btn.isEnabled = true
+                if (!Ui.alive(this)) return@checkNow
+                if (ready) {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("فيه تحديث جديد")
+                        .setMessage(msg)
+                        .setPositiveButton("تحديث الآن") { _, _ ->
+                            try {
+                                if (!UpdateChecker.installDownloaded(this)) Reinstaller.fix(this)
+                            } catch (_: Throwable) {
+                                Toast.makeText(this, Loc.s("حصل خطأ مؤقت. جرّب تاني."), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .setNegativeButton("لاحقًا", null)
+                        .show()
+                } else {
+                    Toast.makeText(this, Loc.s(msg), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        val bp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bp.setMargins(0, Ui.dp(this, 10), 0, 0)
+        btn.layoutParams = bp
+        c.addView(btn)
         return c
     }
 
