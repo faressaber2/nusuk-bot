@@ -49,6 +49,14 @@ object Matcher {
 
     fun warm(s: String) { grams(s) }
 
+    /** Trigram set of an already-normalized string (index consistency check uses this). */
+    fun gramsOf(s: String): Set<String> = grams(s)
+
+    /** Preload a trigram set computed at build time into the cache. */
+    fun seedGrams(s: String, g: Set<String>) {
+        synchronized(gramCache) { gramCache.putIfAbsent(s, g) }
+    }
+
     private fun buildGrams(s: String): Set<String> {
         val t = " $s "
         if (t.length < 3) return setOf(t)
@@ -120,10 +128,11 @@ object Matcher {
         "كم", "اي", "لماذا", "كيف", "ماذا", "هل", "اسم", "هذا", "هذه", "ذلك", "تلك", "قد", "ثم", "او", "لا", "بين",
         "عند", "بعد", "قبل", "حتي", "كل", "بما", "لم", "لن", "ايضا", "ومن", "وما", "التالي", "التاليه", "يعد", "تعد",
         "متي", "ايه", "ايش", "مين", "فين", "امتي", "ليه", "ازاي", "كام", "دي", "ده", "اللي", "بتاع", "ديه", "دول", "قولي",
-        "السوال", "السال", "عشان", "يعني", "كده", "كدا", "برضو", "برضه", "لسه", "دلوقتي", "عايز", "خالص", "شو", "مو", "وش", "شنو", "شلون", "وين", "ليش", "هيك", "كمان", "الصحيحه", "الصحيح", "اختر", "هوالذي", "اول", "الاول"
+        "السوال", "السال", "عشان", "يعني", "كده", "كدا", "برضو", "برضه", "لسه", "دلوقتي", "عايز", "خالص", "شو", "مو", "وش", "شنو", "شلون", "وين", "ليش", "هيك", "كمان", "الصحيحه", "الصحيح", "اختر", "هوالذي", "اول", "الاول",
+        "مما", "يلي", "الاتي", "الاتيه", "الاجابه", "اجابه", "اجابات", "اختيار", "اختيارات", "ممايلي", "حدد", "اختار", "واحده", "واحد", "يأتي", "ياتي", "يعتبر", "تعتبر", "له", "لها", "لهم"
     )
     /** Words that carry no meaning for matching (checked after stemming). */
-    private val stopStem = setOf("نبي", "رسول", "محمد", "صحابي", "اسم", "عام", "سنه", "هجري", "هجره")
+    private val stopStem = setOf("نبي", "نبوي", "رسول", "محمد", "صحابي", "اسم", "عام", "سنه", "هجري", "هجره")
     private val numbers = mapOf(
         "2" to "اثن", "3" to "ثلاث", "10" to "عشر", "13" to "ثلاث", "40" to "اربع", "300" to "ثلاثمئه",
         "4" to "اربع", "اربعه" to "اربع", "5" to "خمس", "خمسه" to "خمس", "6" to "ست", "سته" to "ست",
@@ -142,10 +151,12 @@ object Matcher {
                 break
             }
         }
-        if (t.length >= 5 && (t.endsWith("ون") || t.endsWith("ين") || t.endsWith("ان") || t.endsWith("ات"))) {
-            t = t.substring(0, t.length - 2)
-        } else if (t.length >= 4 && (t.endsWith("ه") || t.endsWith("ا"))) {
-            t = t.substring(0, t.length - 1)
+        repeat(2) {
+            if (t.length >= 5 && (t.endsWith("ون") || t.endsWith("ين") || t.endsWith("ان") || t.endsWith("ات"))) {
+                t = t.substring(0, t.length - 2)
+            } else if (t.length >= 4 && (t.endsWith("ه") || t.endsWith("ا"))) {
+                t = t.substring(0, t.length - 1)
+            }
         }
         return numbers[t] ?: t
     }
@@ -154,7 +165,8 @@ object Matcher {
     private val synGroups = listOf(
         listOf("امم", "والده", "والدته", "والدتها"),
         listOf("ابب", "والد"),
-        listOf("توفي", "مات", "وفاه", "وفاته", "توفيت", "ماتت", "وفاتها", "اتوفي"),
+        listOf("توفي", "مات", "وفاه", "وفاته", "توفيت", "ماتت", "وفاتها", "اتوفي", "انتقل", "رحل", "انتقال", "رحيل"),
+        listOf("مدينه", "طيبه", "يثرب", "طابه"),
         listOf("ولد", "ولادته", "ميلاده", "ميلاد", "مولد", "مولده", "ولدت", "اتولد", "اتولدت"),
         listOf("غزوه", "معركه", "غزوات", "معارك"),
         listOf("قائد", "قاده", "امير", "قائدا"),
@@ -168,6 +180,8 @@ object Matcher {
         listOf("زوجه", "زوجته", "زوجات", "مرات")
     )
     private val syn: Map<String, String> = synGroups.flatMap { g -> g.drop(1).map { it to g[0] } }.toMap()
+    /** Same groups, keyed by stemmed forms, so "ليثرب" still maps after its prefix is stripped. */
+    private val synStem: Map<String, String> = synGroups.flatMap { g -> g.drop(1).map { stem(it) to stem(g[0]) } }.toMap()
 
     /** Meaningful words of an already-normalized text (stop words removed, stemmed). */
     fun content(norm: String): Set<String> {
@@ -176,7 +190,8 @@ object Matcher {
             val tok = syn[tok0] ?: tok0
             if (tok.length < 2 && tok.none { it.isDigit() }) continue
             if (tok in stop) continue
-            val s = stem(tok)
+            var s = stem(tok)
+            s = synStem[s] ?: s
             if (s.isNotEmpty() && s !in stopStem) out.add(s)
         }
         return out
@@ -209,6 +224,17 @@ object Matcher {
         return c
     }
 
+    /** Multiple-choice phrasing ("أي مما يلي…", "اختر الإجابة الصحيحة"): detection aid. Input is normalized. */
+    fun isMcq(norm: String): Boolean {
+        if (norm.contains("مما يلي") || norm.contains("مماياتي") || norm.contains("اي الاتي") || norm.contains("اي التالي")) return true
+        for (t in norm.split(' ')) if (t == "اختر" || t == "اختار" || t == "حدد") return true
+        return false
+    }
+
+    /** On-screen option labels ("أ) نص", "ب. نص", "1- نص", "٢: نص") never enter matching. */
+    private val optLabel = Regex("^\\s*\\(?[أ-دABCDabcd1-4١-٤]\\s*[).:\\-–—]\\s*")
+    fun stripOptLabel(s: String): String = s.replace(optLabel, "").trim()
+
     /** Negated question ("which of these is NOT ..."): same words, opposite answer. Input is normalized. */
     fun isNegated(norm: String): Boolean {
         if (norm.contains("استثنا")) return true
@@ -240,4 +266,3 @@ object Matcher {
         return out
     }
 }
-
