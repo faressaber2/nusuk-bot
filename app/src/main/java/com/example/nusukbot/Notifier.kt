@@ -81,7 +81,7 @@ object Notifier {
             b.setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentTitle(title)
                 .setContentText(short)
-                .setStyle(Notification.BigTextStyle().bigText("$counter\n${s.status}"))
+                .setStyle(Notification.BigTextStyle().bigText("$counter\n${s.status}" + (if (s.perf.isNotEmpty()) "\n" + s.perf else "")))
                 .setOngoing(running)
                 .setAutoCancel(!running)
                 .setOnlyAlertOnce(true)
