@@ -120,6 +120,51 @@ object Reinstaller {
         }.start()
     }
 
+    /** Installs an already-downloaded APK file through a PackageInstaller session (one system confirm). */
+    fun installFile(ctx: Context, f: java.io.File) {
+        if (busy) return
+        busy = true
+        status = "جاري تثبيت التحديث..."
+        Thread {
+            var session: PackageInstaller.Session? = null
+            var id = -1
+            val pi = ctx.packageManager.packageInstaller
+            try {
+                val total = f.length()
+                if (total < 100_000L) throw RuntimeException("small")
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setSize(total)
+                id = pi.createSession(params)
+                val sess = pi.openSession(id)
+                session = sess
+                f.inputStream().use { input ->
+                    sess.openWrite("nusuk-bot.apk", 0, total).use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                        }
+                        sess.fsync(out)
+                    }
+                }
+                status = "جاري التثبيت... وافق على رسالة أندرويد"
+                val intent = Intent(ctx, ResultReceiver::class.java).setAction(ACTION).setPackage(ctx.packageName)
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val pend = PendingIntent.getBroadcast(ctx, id, intent, flags)
+                sess.commit(pend.intentSender)
+                sess.close()
+                session = null
+            } catch (e: Throwable) {
+                try { session?.abandon() } catch (_: Throwable) {}
+                if (id >= 0) try { pi.abandonSession(id) } catch (_: Throwable) {}
+                status = "فشل تثبيت التحديث. نزّل النسخة الجديدة يدويًا"
+                busy = false
+            }
+        }.start()
+    }
+
     /** Receives the installer's result. Shows the system confirmation when Android asks for it. */
     class ResultReceiver : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
