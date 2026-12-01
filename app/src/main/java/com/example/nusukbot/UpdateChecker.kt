@@ -17,7 +17,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Self-update: on app start and (throttled) every 6 hours in the background, reads the latest
+ * Self-update: on app start and (throttled) every 5 minutes in the background, reads the latest
  * published build from GitHub and compares it with this install's versionCode. The release tag
  * "latest" always moves to the published commit, so that tag's build.gradle.kts carries the exact
  * versionCode of the published APK; if that fetch fails, the APK publish time is the fallback.
@@ -30,7 +30,7 @@ object UpdateChecker {
 
     private const val API = "https://api.github.com/repos/faressaber2/nusuk-bot/releases/tags/latest"
     private const val GRADLE_AT_LATEST = "https://raw.githubusercontent.com/faressaber2/nusuk-bot/latest/app/build.gradle.kts"
-    private const val INTERVAL = 6L * 60 * 60 * 1000
+    private const val INTERVAL = 5L * 60 * 1000 - 5000L
     private const val PREFS = "update_checker"
     private const val NOTIFY_ID = 1007
     const val ACTION_UPDATE = "com.example.nusukbot.UPDATE"
@@ -64,7 +64,7 @@ object UpdateChecker {
             .apply()
     }
 
-    /** Throttled entry point (App start + any process start). force=true skips the 6-hour gap. */
+    /** Throttled entry point (App start + any process start). force=true skips the 5-minute gap. */
     fun autoCheck(ctx: Context, force: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!force && now - lastCheck(ctx) < INTERVAL) return
@@ -72,6 +72,9 @@ object UpdateChecker {
         markChecked(ctx)
         Thread {
             try {
+                // Cheap probe first: one tiny file. The release API and the download only run when newer.
+                val pv = publishedVersionCode()
+                if (pv > 0 && pv <= myVersionCode(ctx)) return@Thread
                 val info = fetchLatest() ?: return@Thread
                 if (!isNewer(ctx, info)) return@Thread
                 val apk = downloaded(ctx, info) ?: download(ctx, info)
@@ -181,6 +184,7 @@ object UpdateChecker {
                 .setContentText("تحديث الآن")
                 .setContentIntent(pend)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
                 .build()
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
             nm.notify(NOTIFY_ID, n)
