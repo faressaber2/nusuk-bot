@@ -32,5 +32,7 @@ class App : Application() {
                 }
             }
         } catch (_: Throwable) {}
+        // فحص التحديث التلقائي: بيشتغل مع أي إقلاع للتطبيق أو الخدمة، ومخنوق لمرة كل ٦ ساعات
+        try { UpdateChecker.autoCheck(this) } catch (_: Throwable) {}
     }
 }
