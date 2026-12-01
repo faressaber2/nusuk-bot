@@ -77,6 +77,8 @@ class BotService : AccessibilityService() {
     private var bank: Bank? = null
     private var madinahBank: Bank? = null
     private var preload: Thread? = null
+    private var loadMs = 0L
+    private var scanMs = 0L
     // Light background update probe every 6 hours: the check itself runs on its own thread.
     private val updateTick = object : Runnable {
         override fun run() {
@@ -88,11 +90,11 @@ class BotService : AccessibilityService() {
 
     /** Both banks come from one background load at service start. A question that arrives
      *  before it finishes waits for that load instead of parsing the index a second time. */
-    private fun getBank(madinah: Boolean): Bank {
+    private fun getBank(madinah: Boolean): Bank? {
         if (madinah) madinahBank?.let { return it } else bank?.let { return it }
+        // Still loading in the background: never block the main thread, the caller retries on the next tick.
+        if (preload?.isAlive == true) return null
         synchronized(bankLock) {
-            val p = preload
-            if (p != null && p.isAlive) try { p.join(15000) } catch (_: Exception) {}
             if (madinah) {
                 madinahBank?.let { return it }
                 val b = bank ?: Bank.load(this).also { bank = it }
@@ -251,6 +253,7 @@ class BotService : AccessibilityService() {
                 if (bank == null) bank = b
                 if (madinahBank == null) madinahBank = b.onlyMadinah()
                 val ms = SystemClock.uptimeMillis() - tLoad0
+                loadMs = ms
                 android.util.Log.i("Perf", "bank ready in ${ms}ms size=${b.size}")
                 try { Diagnostics.i("PERF", "bank ready in ${ms}ms size=${b.size}") } catch (_: Exception) {}
             } catch (_: Exception) {}
@@ -387,7 +390,10 @@ class BotService : AccessibilityService() {
         offSince = 0L
 
         val items = ArrayList<Item>()
+        val tScan0 = SystemClock.uptimeMillis()
         collect(root, items, 0)
+        val scn = SystemClock.uptimeMillis() - tScan0
+        scanMs = if (scanMs == 0L) scn else (scanMs * 3 + scn) / 4
         val all = items.joinToString(" | ") { it.norm }
         curRoot = root
         val state = classify(items, all)
@@ -571,7 +577,9 @@ class BotService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         if (openingCategory.isNotEmpty()) {
             tapWatch = null
-            if (clickNode(it.node)) nextAt = now + 4000L
+            // The guards in step() (openingCategory / doorStage) already stop a second tap, so there is no
+            // need to sit idle for 4 s: re-read the screen quickly and tap the next button as soon as it shows.
+            if (clickNode(it.node)) nextAt = now + d(600).coerceAtLeast(250L)
             else stop("ماقدرتش أضغط فتح الباب بأمان")
             return
         }
@@ -627,12 +635,13 @@ class BotService : AccessibilityService() {
         // Same text on screen for a short moment = the card finished rendering.
         if (now - stableAt < d(500).coerceAtLeast(100L)) return
 
-        val b = getBank(useMadinah)
+        val b = getBank(useMadinah) ?: run { nextAt = now + 300L; return }
         val tDecide0 = SystemClock.uptimeMillis()
         val d0 = b.decide(q.text, opts.map { it.text }, store.learned(), store.guess && !useMadinah)
         val decideMs = SystemClock.uptimeMillis() - tDecide0
         android.util.Log.i("Perf", "decide in ${decideMs}ms bank=${b.size} madinah=$useMadinah (question stable for ${now - stableAt}ms)")
         try { Diagnostics.i("PERF", "decide in ${decideMs}ms") } catch (_: Exception) {}
+        try { store.perf = "⏱ قراءة الشاشة ${scanMs}ms · قرار ${decideMs}ms · مكتبة ${b.size} (تحميل ${loadMs}ms) · بطء x" + latFactor().toString().take(3) } catch (_: Exception) {}
         when (val d = d0) {
             is Decision.Unsure -> {
                 // Not in the library: look it up online (Arabic Wikipedia) before giving up.
