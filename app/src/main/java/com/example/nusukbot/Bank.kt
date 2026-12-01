@@ -58,8 +58,10 @@ class Bank(
             ctx.assets.open("bank_index.txt").bufferedReader(Charsets.UTF_8).use { r ->
                 for (line in r.lineSequence()) {
                     if (line.isEmpty()) continue
-                    val f = line.split('\t')
-                    if (f.size < 11) continue
+                    // The last column (precomputed trigrams) is not used any more: grams are built lazily
+                    // as compact long arrays, so the index parse allocates a fraction of what it did.
+                    val f = line.substringBeforeLast('\t').split('\t')
+                    if (f.size < 10) continue
                     val id = f[0].toIntOrNull() ?: continue
                     val cat = f[1]
                     if (madinahOnly && cat != "madinah" && id !in madinahIds) continue
@@ -73,10 +75,6 @@ class Bank(
                     val `as` = f[9].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
                     qSets.add(qs)
                     aSets.add(`as`)
-                    val tri = f[10].split('\u0001')
-                    for (i in qAr.indices) if (i < tri.size && tri[i].isNotEmpty()) {
-                        Matcher.seedGrams(qAr[i], tri[i].split('\u0002').filter { it.isNotEmpty() }.toSet())
-                    }
                 }
             }
             if (entries.isEmpty()) return null
