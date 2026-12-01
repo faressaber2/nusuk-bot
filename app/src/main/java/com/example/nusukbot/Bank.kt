@@ -164,7 +164,7 @@ class Bank(
             val post = stemIndex[t] ?: continue
             for (i in post) seen.add(i)
         }
-        return if (seen.size > 3000) entries.indices.toList() else ArrayList(seen)
+        return if (seen.size > 3000) entries.indices.toList() else seen.sorted()  // ascending ids = same tie order as a full scan
     }
 
     private fun qScore(idx: Int, q: String, qt: Set<String>, arabic: Boolean, neg: Boolean = false): Double {
