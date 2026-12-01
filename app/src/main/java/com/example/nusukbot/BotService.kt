@@ -823,9 +823,10 @@ class BotService : AccessibilityService() {
                 showPill("✗ النتيجة مش صحيحة", PILL_BAD)
                 try { Notifier.update(this, true) } catch (_: Exception) {}
                 // Keep going after a wrong guess, but stop if it keeps happening.
-                if (store.wrongStreak >= 10) {
-                    stop("النتيجة مش \"إجابتك صحيحة\" — وقفت", items)
-                    return
+                if (store.wrongStreak >= 3) {
+                    // Fares's order: never stop because of wrong answers. Warning line only.
+                    try { Diagnostics.w("WRONG_STREAK", "${store.wrongStreak} wrong answers in a row, last: ${p.q.take(80)}") } catch (_: Exception) {}
+                    store.append("⚠️ ${store.wrongStreak} إجابات غلط ورا بعض (كمّلت)")
                 }
             }
         }
