@@ -24,8 +24,8 @@ android {
         applicationId = "dev.faressaber.nusukbot"
         minSdk = 24
         targetSdk = 34
-        versionCode = 24
-        versionName = "2.14"
+        versionCode = 25
+        versionName = "2.15"
     }
 
     compileOptions {
