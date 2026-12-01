@@ -711,6 +711,26 @@ class BotService : AccessibilityService() {
                     }
                     webKey = ""
                 }
+                if (store.guess) {
+                    // Never leave a question unanswered: take the nearest library candidate, and say so clearly in the log.
+                    val be = try { b.bestEffort(q.text, opts.map { it.text }) } catch (_: Throwable) { null }
+                    if (be != null) {
+                        val chosen = opts[be.index.coerceIn(0, opts.size - 1)]
+                        try {
+                            Diagnostics.w("LOW_CONF_PICK", "q=" + q.text + " | picked=" + chosen.text + " | cand#" + be.entryId + " q=" + be.candQ + " a=" + be.candA +
+                                " | qScore=" + String.format("%.2f", be.qScore) + " optScore=" + String.format("%.2f", be.optScore) + " | why=" + d.why)
+                        } catch (_: Exception) {}
+                        store.append("⚠️ تخمين تحت الحد: ${q.text.take(60)} ← ${chosen.text.take(30)} (أقرب سؤال #${be.entryId} سكور ${String.format("%.2f", be.qScore)})")
+                        clickNode(chosen.node)
+                        val np = Pending(q.text, chosen.text + " (تخمين تحت الحد)")
+                        np.raw = chosen.text
+                        np.optNorm = chosen.norm
+                        np.selectedAt = now
+                        pending = np
+                        nextAt = now + d(900).coerceAtLeast(120L)
+                        return
+                    }
+                }
                 store.append(
                     "✋ وقفت عند: ${q.text}\n   السبب: ${d.why}\n   الخيارات: " +
                         opts.joinToString(" | ") { it.text } +
