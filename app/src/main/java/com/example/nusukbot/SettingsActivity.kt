@@ -58,6 +58,7 @@ class SettingsActivity : Activity() {
         body.addView(buildKeysCard())
         body.addView(buildBehaviorCard())
         body.addView(buildAdvancedCard())
+        body.addView(buildVersionCard())
         page.addView(body)
 
         val root = LinearLayout(this)
@@ -73,6 +74,16 @@ class SettingsActivity : Activity() {
 
         render()
         sv.post { Ui.staggerIn(body) }
+    }
+
+    /** الإصدار الحالي وآخر فحص للتحديث (المتطلع عليه UpdateChecker كل ٦ ساعات). */
+    private fun buildVersionCard(): View {
+        val c = Ui.card(this, pal)
+        c.addView(Ui.sectionTitle(this, pal, "التحديثات"))
+        c.addView(Ui.sectionHint(this, pal,
+            "الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) — آخر فحص: ${UpdateChecker.lastCheckText(this)}"))
+        c.addView(Ui.sectionHint(this, pal, "التطبيق بيفحص نفسه تلقائيًا كل ٦ ساعات، ولو لقى نسخة أحدث بينزّلها ويعرض زر تحديث الآن."))
+        return c
     }
 
     override fun onResume() {
