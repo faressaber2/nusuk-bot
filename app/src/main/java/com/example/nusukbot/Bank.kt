@@ -202,12 +202,16 @@ class Bank(
         return opp(4, 8) || opp(16, 32) || opp(64, 128)
     }
 
-    private val entPhase: IntArray by lazy {
-        IntArray(entries.size) { i ->
-            var m = 0
+    // Masks are computed on first use per entry (a few hundred candidates per question), never for the whole library at startup.
+    private val entPhaseArr = IntArray(entries.size) { -1 }
+    private fun entPhase(i: Int): Int {
+        var m = entPhaseArr[i]
+        if (m < 0) {
+            m = 0
             for (x in entries[i].qAr) m = m or phaseMask(Matcher.norm(x))
-            m
+            entPhaseArr[i] = m
         }
+        return m
     }
 
     /** Proper names (companions, caliphs, wives, battles, groups). Question and entry that name different ones must not match. */
@@ -229,12 +233,16 @@ class Bank(
         return m
     }
 
-    private val entNames: LongArray by lazy {
-        LongArray(entries.size) { i ->
+    private val entNamesArr = LongArray(entries.size)
+    private val entNamesDone = BooleanArray(entries.size)
+    private fun entNames(i: Int): Long {
+        if (!entNamesDone[i]) {
             var m = 0L
             for (x in entries[i].qAr) m = m or nameMask(Matcher.norm(x))
-            m
+            entNamesArr[i] = m
+            entNamesDone[i] = true
         }
+        return entNamesArr[i]
     }
 
     private class QMask(val q: String, val phase: Int, val names: Long)
@@ -245,8 +253,8 @@ class Bank(
         if (raw <= 0.45) return raw
         var c = qmCache
         if (c.q != q) { c = QMask(q, phaseMask(q), nameMask(q)); qmCache = c }
-        if (maskClash(c.phase, entPhase[idx])) return minOf(raw, 0.45)
-        val en = entNames[idx]
+        if (maskClash(c.phase, entPhase(idx))) return minOf(raw, 0.45)
+        val en = entNames(idx)
         if (c.names != 0L && en != 0L && (c.names and en) == 0L) return minOf(raw, 0.45)
         return raw
     }
@@ -350,8 +358,6 @@ class Bank(
     /** Builds the stem index and runs a few dummy questions so the JIT has compiled the scoring path before a real one arrives. */
     fun warm() {
         stemIndex.size
-        entPhase.size
-        entNames.size
         val sample = entries.asSequence().mapNotNull { it.qAr.firstOrNull() }.filter { it.length > 8 }.take(6).toList()
         for (q in sample) {
             try { decideCore(Matcher.norm(q), listOf("أ", "ب", "ج"), false) } catch (_: Throwable) {}
