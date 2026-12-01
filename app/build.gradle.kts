@@ -24,8 +24,8 @@ android {
         applicationId = "dev.faressaber.nusukbot"
         minSdk = 24
         targetSdk = 34
-        versionCode = 16
-        versionName = "2.6"
+        versionCode = 17
+        versionName = "2.7"
     }
 
     compileOptions {
@@ -187,7 +187,7 @@ tasks.register("generateBankIndex") {
                     aKw.joinToString("\u0001"),
                     qAr.joinToString("\u0001") { content(it).joinToString(" ") },
                     aAll.joinToString("\u0001") { content(it).joinToString(" ") },
-                    qAr.joinToString("\u0001") { grams(it).joinToString(" ") }
+                    qAr.joinToString("\u0001") { grams(it).joinToString("\u0002") }
                 )
                 if (cols.any { it.contains('\t') || it.contains('\n') }) continue
                 sb.append(cols.joinToString("\t")).append('\n')
