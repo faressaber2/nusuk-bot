@@ -234,10 +234,10 @@ class BotService : AccessibilityService() {
 
     /** Every wait is scaled by the speed mode and by how slow the phone/network has proven to be. */
     private fun d(ms: Long): Long = (ms * store.speedFactor * latFactor()).toLong().coerceAtLeast(60L)
-    private fun period(): Long = d(450L).coerceAtLeast(100L)
+    private fun period(): Long = d(450L).coerceAtLeast(70L)
 
     /** 1.0 until enough transitions were measured; then 0.8 (fast phone) .. 2.5 (slow phone). */
-    private fun latFactor(): Double = if (latSamples < 3) 1.0 else latEma.coerceIn(0.8, 2.5)
+    private fun latFactor(): Double = if (latSamples < 3) 1.0 else latEma.coerceIn(0.6, 1.8)
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -587,13 +587,13 @@ class BotService : AccessibilityService() {
             tapWatch = null
             // The guards in step() (openingCategory / doorStage) already stop a second tap, so there is no
             // need to sit idle for 4 s: re-read the screen quickly and tap the next button as soon as it shows.
-            if (clickNode(it.node)) nextAt = now + d(600).coerceAtLeast(250L)
+            if (clickNode(it.node)) nextAt = now + d(600).coerceAtLeast(180L)
             else stop("ماقدرتش أضغط فتح الباب بأمان")
             return
         }
         clickNode(it.node)
         tapWatch = TapWatch(it.rect.exactCenterX(), it.rect.exactCenterY(), now, d(waitMs), 1, expect.toSet())
-        nextAt = now + d(waitMs).coerceAtLeast(350L)
+        nextAt = now + d(waitMs).coerceAtLeast(250L)
     }
 
     // ------------------------------------------------------------------ screens
@@ -606,7 +606,7 @@ class BotService : AccessibilityService() {
                     clickNode(checkBtn.node)
                     p.confirmed = true
                     p.confirmAt = now
-                    nextAt = now + d(1500).coerceAtLeast(350L)
+                    nextAt = now + d(1500).coerceAtLeast(220L)
                 } else if (now - p.selectedAt > d(3500)) {
                     if (!p.reselected) {
                         // The check button never enabled: the first tap probably missed. Select again.
@@ -641,7 +641,7 @@ class BotService : AccessibilityService() {
             return
         }
         // Same text on screen for a short moment = the card finished rendering.
-        if (now - stableAt < d(350).coerceAtLeast(100L)) return
+        if (now - stableAt < d(350).coerceAtLeast(60L)) return
 
         val b = getBank(useMadinah) ?: run { nextAt = now + 300L; return }
         val tDecide0 = SystemClock.uptimeMillis()
@@ -699,7 +699,7 @@ class BotService : AccessibilityService() {
                             np.optNorm = chosen.norm
                             np.selectedAt = now
                             pending = np
-                            nextAt = now + d(900).coerceAtLeast(200L)
+                            nextAt = now + d(900).coerceAtLeast(120L)
                             return
                         }
                     }
@@ -725,7 +725,7 @@ class BotService : AccessibilityService() {
                 np.optNorm = chosen.norm
                 np.selectedAt = now
                 pending = np
-                nextAt = now + d(900).coerceAtLeast(200L)
+                nextAt = now + d(900).coerceAtLeast(120L)
             }
         }
     }
