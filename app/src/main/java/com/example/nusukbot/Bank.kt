@@ -244,6 +244,9 @@ class Bank(
 
     /** Last decisions, so the same card seen again (a tap that did not register, a re-read of the
      *  screen) costs nothing instead of scoring the whole library again. */
+    /** Benchmark/test switch: score the whole library (the pre-2.8 behaviour). */
+    @Volatile var forceFull = false
+
     private val memo = object : LinkedHashMap<String, Decision>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Decision>): Boolean = size > 32
     }
@@ -264,7 +267,7 @@ class Bank(
             if (i >= 0) return Decision.Pick(i, -1, 1.0)
         }
         val mkey = q + '\u0000' + opts.joinToString("\u0001") + '\u0000' + guess + '\u0000' + learned.size
-        synchronized(memo) { memo[mkey]?.let { return it } }
+        if (!forceFull) synchronized(memo) { memo[mkey]?.let { return it } }
         val d = decideCore(q, opts, guess)
         synchronized(memo) { memo[mkey] = d }
         return d
@@ -280,7 +283,7 @@ class Bank(
         // score. Anything else can only match by wording, so a full scan is the fallback when the
         // candidate best is not clearly good enough. Cuts a question from ~10k trigram compares
         // to a few hundred.
-        var scored = scoreAll(if (arabic) candidates(qt) else entries.indices.toList(), q, qt, arabic, qNeg)
+        var scored = scoreAll(if (arabic && !forceFull) candidates(qt) else entries.indices.toList(), q, qt, arabic, qNeg)
         if (arabic && (scored.isEmpty() || scored[0].second < 0.75)) {
             val full = scoreAll(entries.indices.toList(), q, qt, arabic, qNeg)
             if (full.isNotEmpty() && (scored.isEmpty() || full[0].second > scored[0].second)) scored = full
