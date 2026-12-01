@@ -14,15 +14,75 @@ class Entry(
 )
 
 sealed class Decision {
-    class Pick(val index: Int, val entryId: Int, val score: Double, val guessed: Boolean = false) : Decision()
-    class Unsure(val why: String) : Decision()
+    class Pick(val index: Int, val entryId: Int, val score: Double, val guessed: Boolean = false, val lowConf: Boolean = false) : Decision()
+    class Unsure(val why: String, val sugs: List<String> = emptyList()) : Decision()
 }
 
-/** Question library (assets/questions.json) + the logic that picks an answer or says "unsure". */
-class Bank(private val entries: List<Entry>) {
+/** Question library + the logic that picks an answer or says "unsure".
+ *  Loads a build-time index (assets/bank_index.txt) when present: pre-normalized text,
+ *  pre-computed stems and trigrams, so startup is one file read and no per-entry work. */
+class Bank(
+    private val entries: List<Entry>,
+    preQSets: List<List<Set<String>>>? = null,
+    preASets: List<List<Set<String>>>? = null
+) {
 
     companion object {
+        private const val TAG = "Perf"
+        private val madinahIds = setOf(2152, 2153, 2162, 2163, 2164, 2177, 2222, 2273, 2363, 2369, 2370, 700, 761, 760, 842, 8238, 8245, 7188, 849)
+
         fun load(ctx: Context, madinahOnly: Boolean = false): Bank {
+            val t0 = android.os.SystemClock.uptimeMillis()
+            try {
+                val b = loadIndex(ctx, madinahOnly)
+                if (b != null) {
+                    android.util.Log.i(TAG, "bank index load ${android.os.SystemClock.uptimeMillis() - t0}ms size=${b.size}")
+                    return b
+                }
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "bank index unusable, falling back to JSON", e)
+            }
+            val b = loadJson(ctx, madinahOnly)
+            android.util.Log.i(TAG, "bank json load ${android.os.SystemClock.uptimeMillis() - t0}ms size=${b.size}")
+            return b
+        }
+
+        /** Fast path: one prebuilt file, no JSON parsing, no normalization, stems+trigrams come ready. */
+        private fun loadIndex(ctx: Context, madinahOnly: Boolean): Bank? {
+            val names = ctx.assets.list("") ?: return null
+            if ("bank_index.txt" !in names) return null
+            val entries = ArrayList<Entry>()
+            val qSets = ArrayList<List<Set<String>>>()
+            val aSets = ArrayList<List<Set<String>>>()
+            ctx.assets.open("bank_index.txt").bufferedReader(Charsets.UTF_8).use { r ->
+                for (line in r.lineSequence()) {
+                    if (line.isEmpty()) continue
+                    val f = line.split('\t')
+                    if (f.size < 11) continue
+                    val id = f[0].toIntOrNull() ?: continue
+                    val cat = f[1]
+                    if (madinahOnly && cat != "madinah" && id !in madinahIds) continue
+                    val qEn = f[2]
+                    val aEn = f[3]
+                    val qAr = f[4].split('\u0001').filter { it.isNotEmpty() }
+                    val aAr = f[5].split('\u0001').filter { it.isNotEmpty() }
+                    if (qAr.isEmpty() || aAr.isEmpty()) continue
+                    entries.add(Entry(id, qEn, aEn, qAr, aAr, f[6].split('\u0001').filter { it.isNotEmpty() }, f[7].split('\u0001').filter { it.isNotEmpty() }))
+                    val qs = f[8].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
+                    val `as` = f[9].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
+                    qSets.add(qs)
+                    aSets.add(`as`)
+                    val tri = f[10].split('\u0001')
+                    for (i in qAr.indices) if (i < tri.size && tri[i].isNotEmpty()) {
+                        Matcher.seedGrams(qAr[i], tri[i].split(' ').filter { it.isNotEmpty() }.toSet())
+                    }
+                }
+            }
+            if (entries.isEmpty()) return null
+            return Bank(entries, qSets, aSets)
+        }
+
+        private fun loadJson(ctx: Context, madinahOnly: Boolean): Bank {
             val names = ArrayList<String>()
             names.add("questions.json")
             try {
@@ -31,7 +91,6 @@ class Bank(private val entries: List<Entry>) {
                 }
             } catch (_: Exception) {}
             val list = ArrayList<Entry>()
-            val madinahIds = setOf(2152, 2153, 2162, 2163, 2164, 2177, 2222, 2273, 2363, 2369, 2370, 700, 761, 760, 842, 8238, 8245, 7188, 849)
             for (name in names) {
                 try {
                     val txt = ctx.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -67,18 +126,16 @@ class Bank(private val entries: List<Entry>) {
 
     val size: Int get() = entries.size
 
-    // Token sets computed once, so matching stays instant.
-    private val qSets: List<List<Set<String>>> = entries.map { e -> e.qAr.map { Matcher.content(it) } }
-    private val aSets: List<List<Set<String>>> = entries.map { e ->
+    // Token sets: from the build-time index when loaded that way, computed once otherwise.
+    private val qSets: List<List<Set<String>>> = preQSets ?: entries.map { e -> e.qAr.map { Matcher.content(it) } }
+    private val aSets: List<List<Set<String>>> = preASets ?: entries.map { e ->
         (e.aAr + e.aEn).filter { it.isNotEmpty() }.map { Matcher.content(it) }
     }
 
     private val negE: List<Boolean> = entries.map { e -> e.qAr.any { Matcher.isNegated(it) } }
 
-    init {
-        // Build the trigram sets for every library question now (while the service starts) so the first question is not slow.
-        try { for (e in entries) for (x in e.qAr) Matcher.warm(x) } catch (_: Throwable) {}
-    }
+    // No eager trigram warm-up here: grams come pre-seeded from the build-time index,
+    // or are built on demand (and cached) on the JSON fallback path.
 
     private fun qScore(idx: Int, q: String, qt: Set<String>, arabic: Boolean, neg: Boolean = false): Double {
         val e = entries[idx]
@@ -163,7 +220,7 @@ class Bank(private val entries: List<Entry>) {
         guess: Boolean = false
     ): Decision {
         val q = Matcher.norm(question)
-        val opts = options.map { Matcher.norm(it) }
+        val opts = options.map { Matcher.norm(Matcher.stripOptLabel(it)) }
         // Answers the user taught the bot win over the built-in library.
         val taught = learned[q]
         if (taught != null) {
@@ -179,6 +236,10 @@ class Bank(private val entries: List<Entry>) {
         if (scored.isEmpty()) return Decision.Unsure("المكتبة فاضية")
         val best = scored[0]
         val threshold = if (arabic) 0.55 else 0.8
+        // Nearest library questions, shown when the bot gives up so the user sees what it almost matched.
+        fun sugs(): List<String> = scored.take(3).mapNotNull { entries[it.first].qAr.firstOrNull() }.filter { it.isNotEmpty() }
+        // Confidence bands: a question match below 0.8 is reported as "double-check" instead of a sure answer.
+        fun low(qs: Double) = arabic && qs < 0.8
 
         if (best.second < threshold) {
             // Rescue: the wording is far from the library, but one option matches a candidate's
@@ -199,9 +260,9 @@ class Bank(private val entries: List<Entry>) {
                         }
                     }
                 }
-                if (pick != -1 && (!conflict || guess)) return Decision.Pick(pick, entries[pickEntry].id, 0.9, conflict)
+                if (pick != -1 && (!conflict || guess)) return Decision.Pick(pick, entries[pickEntry].id, 0.9, conflict, true)
             }
-            return Decision.Unsure("السؤال مش في المكتبة (أقرب تطابق ${fmt(best.second)})")
+            return Decision.Unsure("السؤال مش في المكتبة (أقرب تطابق ${fmt(best.second)})", sugs())
         }
         // Every look-alike question in the library is a candidate; the options on screen decide between them.
         class Cand(val idx: Int, val opt: Int, val top: Double, val second: Double, val q: Double)
@@ -224,9 +285,9 @@ class Bank(private val entries: List<Entry>) {
                     val (ti, top, second) = chooseOption(idx, opts, ots)
                     if (top >= 0.4 && top - second >= 0.1 && top > bt) { bi = idx; bo = ti; bt = top; bs = s }
                 }
-                if (bi >= 0) return Decision.Pick(bo, entries[bi].id, bt, true)
+                if (bi >= 0) return Decision.Pick(bo, entries[bi].id, bt, true, true)
             }
-            return Decision.Unsure("الإجابة مش موجودة بين الخيارات")
+            return Decision.Unsure("الإجابة مش موجودة بين الخيارات", sugs())
         }
         // The best-matching question's own answer is missing: a look-alike question's answer may still be
         // clearly on screen (one option matches strongly, the rest do not, no other candidate disagrees).
@@ -236,22 +297,22 @@ class Bank(private val entries: List<Entry>) {
             val allOpts = cands.filter { it.top >= 0.6 }.map { it.opt }.toSet()
             if (clearOpts.size == 1 && allOpts.size == 1) {
                 val c = clear.maxByOrNull { it.q }!!
-                return Decision.Pick(c.opt, entries[c.idx].id, c.top, true)
+                return Decision.Pick(c.opt, entries[c.idx].id, c.top, true, true)
             }
-            return Decision.Unsure("الإجابة مش موجودة بين الخيارات")
+            return Decision.Unsure("الإجابة مش موجودة بين الخيارات", sugs())
         }
         cands.sortWith(compareByDescending<Cand> { it.top }.thenByDescending { it.q })
         val c0 = cands[0]
         val strong = cands.filter { it.top >= 0.9 }.map { it.opt }.toSet()
         if (strong.size > 1) {
-            if (!guess) return Decision.Unsure("السؤال شبه سؤال تاني بإجابة مختلفة (رقم ${entries[cands[1].idx].id} و ${entries[c0.idx].id})")
+            if (!guess) return Decision.Unsure("السؤال شبه سؤال تاني بإجابة مختلفة (رقم ${entries[cands[1].idx].id} و ${entries[c0.idx].id})", sugs())
             val byQ = cands.filter { it.top >= 0.9 }.maxByOrNull { it.q } ?: c0
-            return Decision.Pick(byQ.opt, entries[byQ.idx].id, byQ.top, true)
+            return Decision.Pick(byQ.opt, entries[byQ.idx].id, byQ.top, true, true)
         }
         if (c0.top - c0.second < 0.15) {
-            if (!guess) return Decision.Unsure("خيارين متقاربين (${fmt(c0.top)} و ${fmt(c0.second)})")
-            return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, true)
+            if (!guess) return Decision.Unsure("خيارين متقاربين (${fmt(c0.top)} و ${fmt(c0.second)})", sugs())
+            return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, true, true)
         }
-        return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, !bestHasAnswer)
+        return Decision.Pick(c0.opt, entries[c0.idx].id, c0.top, !bestHasAnswer, low(best.second))
     }
 }
