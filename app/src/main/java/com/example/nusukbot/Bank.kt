@@ -10,7 +10,8 @@ class Entry(
     val qAr: List<String>,
     val aAr: List<String>,
     val must: List<String>,
-    val aKw: List<String>
+    val aKw: List<String>,
+    val cat: String = ""
 )
 
 sealed class Decision {
@@ -67,7 +68,7 @@ class Bank(
                     val qAr = f[4].split('\u0001').filter { it.isNotEmpty() }
                     val aAr = f[5].split('\u0001').filter { it.isNotEmpty() }
                     if (qAr.isEmpty() || aAr.isEmpty()) continue
-                    entries.add(Entry(id, qEn, aEn, qAr, aAr, f[6].split('\u0001').filter { it.isNotEmpty() }, f[7].split('\u0001').filter { it.isNotEmpty() }))
+                    entries.add(Entry(id, qEn, aEn, qAr, aAr, f[6].split('\u0001').filter { it.isNotEmpty() }, f[7].split('\u0001').filter { it.isNotEmpty() }, cat))
                     val qs = f[8].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
                     val `as` = f[9].split('\u0001').map { v -> v.split(' ').filter { it.isNotEmpty() }.toSet() }
                     qSets.add(qs)
@@ -106,7 +107,8 @@ class Bank(
                                 strs(o.optJSONArray("q_ar")),
                                 strs(o.optJSONArray("a_ar")),
                                 strs(o.optJSONArray("must")),
-                                strs(o.optJSONArray("a_kw"))
+                                strs(o.optJSONArray("a_kw")),
+                                o.optString("category")
                             )
                         )
                     }
@@ -126,6 +128,12 @@ class Bank(
 
     val size: Int get() = entries.size
 
+    /** Madinah-only view derived in memory from the loaded bank: no second file parse, no new strings. */
+    fun onlyMadinah(): Bank {
+        val idx = entries.indices.filter { entries[it].cat == "madinah" || entries[it].id in madinahIds }
+        return Bank(idx.map { entries[it] }, idx.map { qSets[it] }, idx.map { aSets[it] })
+    }
+
     // Token sets: from the build-time index when loaded that way, computed once otherwise.
     private val qSets: List<List<Set<String>>> = preQSets ?: entries.map { e -> e.qAr.map { Matcher.content(it) } }
     private val aSets: List<List<Set<String>>> = preASets ?: entries.map { e ->
@@ -136,6 +144,28 @@ class Bank(
 
     // No eager trigram warm-up here: grams come pre-seeded from the build-time index,
     // or are built on demand (and cached) on the JSON fallback path.
+
+    private fun scoreAll(ids: Iterable<Int>, q: String, qt: Set<String>, arabic: Boolean, neg: Boolean): List<Pair<Int, Double>> =
+        ids.map { it to qScore(it, q, qt, arabic, neg) }.sortedByDescending { it.second }
+
+    /** stem -> entry ids, built once. Very common stems are left out so the candidate list stays small. */
+    private val stemIndex: Map<String, IntArray> by lazy {
+        val m = HashMap<String, MutableList<Int>>()
+        for (i in qSets.indices) for (vs in qSets[i]) for (t in vs) m.getOrPut(t) { ArrayList() }.add(i)
+        val out = HashMap<String, IntArray>()
+        for ((k, v) in m) if (v.size <= 600) out[k] = v.toIntArray()
+        out
+    }
+
+    private fun candidates(qt: Set<String>): List<Int> {
+        if (qt.isEmpty()) return emptyList()
+        val seen = HashSet<Int>()
+        for (t in qt) {
+            val post = stemIndex[t] ?: continue
+            for (i in post) seen.add(i)
+        }
+        return if (seen.size > 3000) entries.indices.toList() else ArrayList(seen)
+    }
 
     private fun qScore(idx: Int, q: String, qt: Set<String>, arabic: Boolean, neg: Boolean = false): Double {
         val e = entries[idx]
@@ -212,6 +242,12 @@ class Bank(
         return Triple(top, os[top], second)
     }
 
+    /** Last decisions, so the same card seen again (a tap that did not register, a re-read of the
+     *  screen) costs nothing instead of scoring the whole library again. */
+    private val memo = object : LinkedHashMap<String, Decision>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Decision>): Boolean = size > 32
+    }
+
     /** Returns which option to tap, or Unsure (the bot then stops instead of guessing). */
     fun decide(
         question: String,
@@ -227,12 +263,28 @@ class Bank(
             val i = opts.indexOf(taught)
             if (i >= 0) return Decision.Pick(i, -1, 1.0)
         }
+        val mkey = q + '\u0000' + opts.joinToString("\u0001") + '\u0000' + guess + '\u0000' + learned.size
+        synchronized(memo) { memo[mkey]?.let { return it } }
+        val d = decideCore(q, opts, guess)
+        synchronized(memo) { memo[mkey] = d }
+        return d
+    }
+
+    private fun decideCore(q: String, opts: List<String>, guess: Boolean): Decision {
         val arabic = Matcher.isArabic(q)
         val qt = Matcher.content(q)
         val ots = opts.map { Matcher.content(it) }
 
         val qNeg = Matcher.isNegated(q)   // once per question, not once per library entry
-        val scored = entries.indices.map { it to qScore(it, q, qt, arabic, qNeg) }.sortedByDescending { it.second }
+        // Fast path: only entries sharing a content stem with the question get the full trigram
+        // score. Anything else can only match by wording, so a full scan is the fallback when the
+        // candidate best is not clearly good enough. Cuts a question from ~10k trigram compares
+        // to a few hundred.
+        var scored = scoreAll(if (arabic) candidates(qt) else entries.indices.toList(), q, qt, arabic, qNeg)
+        if (arabic && (scored.isEmpty() || scored[0].second < 0.75)) {
+            val full = scoreAll(entries.indices.toList(), q, qt, arabic, qNeg)
+            if (full.isNotEmpty() && (scored.isEmpty() || full[0].second > scored[0].second)) scored = full
+        }
         if (scored.isEmpty()) return Decision.Unsure("المكتبة فاضية")
         val best = scored[0]
         val threshold = if (arabic) 0.55 else 0.8
