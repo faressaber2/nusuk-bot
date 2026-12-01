@@ -59,8 +59,8 @@ object UpdateChecker {
     fun markChecked(ctx: Context) {
         prefs(ctx).edit()
             .putLong("last_check", System.currentTimeMillis())
-            .putInt("current_version_code", BuildConfig.VERSION_CODE)
-            .putString("current_version_name", BuildConfig.VERSION_NAME)
+            .putInt("current_version_code", myVersionCode(ctx))
+            .putString("current_version_name", try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?" } catch (e: Throwable) { "?" })
             .apply()
     }
 
@@ -80,9 +80,15 @@ object UpdateChecker {
         }.start()
     }
 
+    private fun myVersionCode(ctx: Context): Int = try {
+        val p = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        if (Build.VERSION.SDK_INT >= 28) p.longVersionCode.toInt() else @Suppress("DEPRECATION") p.versionCode
+    } catch (e: Throwable) { 0 }
+
     /** One-shot fetch of the published release (null on any failure). */
-    fun fetchLatest(): Info? = try {
-        val j = JSONObject(get(API) ?: return null)
+    fun fetchLatest(): Info? {
+        return try {
+            val j = JSONObject(get(API) ?: return null)
         val assets = j.getJSONArray("assets")
         var publishedAt = 0L
         var apkUrl = ""
@@ -96,8 +102,9 @@ object UpdateChecker {
                 break
             }
         }
-        if (apkUrl.isEmpty()) null else Info(publishedAt, apkUrl, publishedVersionCode())
-    } catch (e: Exception) { null }
+            if (apkUrl.isEmpty()) null else Info(publishedAt, apkUrl, publishedVersionCode())
+        } catch (e: Exception) { null }
+    }
 
     /** versionCode of the published build, read from the moving "latest" tag (0 = unknown). */
     private fun publishedVersionCode(): Int = try {
@@ -118,7 +125,7 @@ object UpdateChecker {
     }
 
     fun isNewer(ctx: Context, info: Info): Boolean {
-        if (info.versionCode > 0) return info.versionCode > BuildConfig.VERSION_CODE
+        if (info.versionCode > 0) return info.versionCode > myVersionCode(ctx)
         val installed = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime } catch (e: Exception) { Long.MAX_VALUE }
         return info.publishedAt > installed + 60_000L
     }
