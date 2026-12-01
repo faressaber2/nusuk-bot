@@ -186,6 +186,11 @@ class Store(ctx: Context) {
         get() = p.getString("lastNote", "") ?: ""
         set(v) { p.edit().putString("lastNote", v.take(60)).apply() }
 
+    /** Last measured timings, shown in the notification and settings (real ms from this phone). */
+    var perf: String
+        get() = p.getString("perf", "") ?: ""
+        set(v) { p.edit().putString("perf", v.take(160)).apply() }
+
     var notify: Boolean
         get() = p.getBoolean("notify", true)
         set(v) { p.edit().putBoolean("notify", v).apply() }
