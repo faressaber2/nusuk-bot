@@ -77,11 +77,11 @@ class BotService : AccessibilityService() {
     private var bank: Bank? = null
     private var madinahBank: Bank? = null
     private var preload: Thread? = null
-    // Light background update probe every 5 minutes: the check itself runs on its own thread.
+    // Light background update probe every 6 hours: the check itself runs on its own thread.
     private val updateTick = object : Runnable {
         override fun run() {
             try { UpdateChecker.autoCheck(this@BotService) } catch (_: Throwable) {}
-            h.postDelayed(this, 5L * 60 * 1000)
+            h.postDelayed(this, 6L * 60 * 60 * 1000)
         }
     }
     private val bankLock = Any()
