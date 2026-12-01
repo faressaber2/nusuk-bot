@@ -9,7 +9,10 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.os.Build
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
+import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -22,6 +25,106 @@ class GuideActivity : Activity() {
     private var gate = false
     private lateinit var holder: LinearLayout
     private lateinit var doneBanner: TextView
+    private var brand = "stock"
+
+    private val brandNames = listOf(
+        "samsung" to "سامسونج", "xiaomi" to "شاومي / ريدمي / بوكو", "oppo" to "أوبو / ريلمي / ون بلس",
+        "vivo" to "فيفو", "huawei" to "هواوي / أونر", "infinix" to "إنفينكس / تكنو / آيتل", "stock" to "أندرويد عادي / بيكسل"
+    )
+
+    private fun detectBrand(): String {
+        val m = (Build.MANUFACTURER + " " + Build.BRAND).lowercase()
+        return when {
+            m.contains("samsung") -> "samsung"
+            m.contains("xiaomi") || m.contains("redmi") || m.contains("poco") -> "xiaomi"
+            m.contains("oppo") || m.contains("realme") || m.contains("oneplus") -> "oppo"
+            m.contains("vivo") || m.contains("iqoo") -> "vivo"
+            m.contains("huawei") || m.contains("honor") -> "huawei"
+            m.contains("infinix") || m.contains("tecno") || m.contains("itel") || m.contains("transsion") -> "infinix"
+            else -> "stock"
+        }
+    }
+
+    private fun stepsFor(b: String): List<String> {
+        val path = when (b) {
+            "xiaomi" -> listOf("افتح الإعدادات", "اختار «إعدادات إضافية»", "اختار «إمكانية الوصول»", "اختار «الخدمات المحمّلة» (أو التطبيقات المثبتة)")
+            "oppo" -> listOf("افتح الإعدادات", "اختار «إعدادات إضافية»", "اختار «إمكانية الوصول»", "اختار «التطبيقات المثبتة» (أو الخدمات المحمّلة)")
+            "vivo" -> listOf("افتح الإعدادات", "اختار «إعدادات إضافية» أو «الاختصار وإمكانية الوصول»", "اختار «إمكانية الوصول»", "اختار «الخدمات المثبتة»")
+            "huawei" -> listOf("افتح الإعدادات", "اختار «الميزات المساعدة» (أو «الإتاحة»)", "اختار «إمكانية الوصول»", "اختار «الخدمات المثبتة» لو ظهرت")
+            "infinix" -> listOf("افتح الإعدادات", "اختار «إمكانية الوصول»", "اختار «الخدمات المحمّلة» (أو التطبيقات المثبتة)")
+            else -> listOf("افتح الإعدادات", "اختار «إمكانية الوصول»", "اختار «التطبيقات المثبتة» (أو الخدمات المحمّلة)")
+        }
+        val out = ArrayList<String>()
+        out.addAll(path)
+        out.add("اضغط على «بوت تحدي نسك»")
+        out.add("شغّل المفتاح بتاع الخدمة واضغط «سماح» أو «موافق»")
+        out.add("لو المفتاح رمادي أو مكتوب «إعداد مقيّد»: افتح معلومات التطبيق، اضغط النقط التلاتة ⋮ أعلى اليمين، اختار «السماح بالإعدادات المقيّدة»، وارجع كرر الخطوات")
+        return out
+    }
+
+    private fun buildBrand() {
+        holder.removeAllViews()
+        doneBanner = center(Ui.tv(this, "✔ الخدمة شغالة، كل شيء جاهز", 14f, pal.green, true))
+        doneBanner.background = Ui.bg(this, pal.greenSoft, 14)
+        doneBanner.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10))
+        doneBanner.visibility = View.GONE
+        val bl = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        bl.bottomMargin = Ui.dp(this, 10)
+        holder.addView(doneBanner, bl)
+
+        val title = center(Ui.tv(this, "تفعيل إمكانية الوصول", 17f, pal.ink, true))
+        Ui.dimaTitle(this, title)
+        holder.addView(title, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val chipScroll = HorizontalScrollView(this)
+        chipScroll.isHorizontalScrollBarEnabled = false
+        val chips = Ui.hbox(this)
+        for ((key, name) in brandNames) {
+            val c = Ui.tv(this, name, 13f, if (key == brand) pal.onPrimarySoft else pal.muted, true)
+            c.background = Ui.bg(this, if (key == brand) pal.primarySoft else pal.soft, 16, pal.line)
+            c.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8))
+            c.isClickable = true
+            Ui.onTap(c, 200L) { brand = key; build() }
+            val cp = Ui.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            cp.setMargins(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10))
+            chips.addView(c, cp)
+        }
+        chipScroll.addView(chips)
+        holder.addView(chipScroll, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val sv = ScrollView(this)
+        val list = Ui.vbox(this)
+        val steps = stepsFor(brand)
+        for ((i, t) in steps.withIndex()) {
+            val row = Ui.hbox(this)
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.background = Ui.bg(this, pal.card, 16, pal.line)
+            row.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 12))
+            val n = center(Ui.tv(this, (i + 1).toString(), 16f, pal.onPrimarySoft, true))
+            n.background = Ui.bg(this, pal.primarySoft, 20)
+            row.addView(n, Ui.lp(Ui.dp(this, 36), Ui.dp(this, 36)))
+            val tx = Ui.tv(this, t, 14.5f, pal.ink)
+            val tp = Ui.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            tp.setMargins(Ui.dp(this, 12), 0, 0, 0)
+            row.addView(tx, tp)
+            val rp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            rp.bottomMargin = Ui.dp(this, 8)
+            list.addView(row, rp)
+        }
+        val note = Ui.tv(this, "أسماء القوائم ممكن تختلف شوية حسب إصدار النظام. الزرار تحت بيفتح إمكانية الوصول، وبيتحقق لوحده لما ترجع.", 12f, pal.muted)
+        list.addView(note)
+        sv.addView(list)
+        val svp = Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        svp.bottomMargin = Ui.dp(this, 8)
+        holder.addView(sv, svp)
+
+        val b = Ui.primaryButton(this, pal, "افتح إعدادات إمكانية الوصول", R.drawable.ic_gear) { openService() }
+        b.textSize = 17f
+        b.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12))
+        holder.addView(b, Ui.lp(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        Ui.applyFont(this, holder)
+        update()
+    }
 
     private fun serviceEnabled(): Boolean {
         val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
@@ -79,6 +182,7 @@ class GuideActivity : Activity() {
         super.onCreate(savedInstanceState)
         step = savedInstanceState?.getInt("guide_step", 0)?.coerceIn(0, 2) ?: 0
         pal = Ui.pal(this)
+        brand = savedInstanceState?.getString("guide_brand") ?: detectBrand()
         gate = intent?.getBooleanExtra("gate", false) == true
         Ui.bars(this, pal)
 
@@ -106,6 +210,7 @@ class GuideActivity : Activity() {
     }
 
     private fun build() {
+        if (brand != "samsung") { buildBrand(); return }
         holder.removeAllViews()
 
         doneBanner = center(Ui.tv(this, "✔ الخدمة شغالة، كل شيء جاهز", 14f, pal.green, true))
@@ -160,6 +265,7 @@ class GuideActivity : Activity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("guide_step", step)
+        outState.putString("guide_brand", brand)
         super.onSaveInstanceState(outState)
     }
 
