@@ -87,6 +87,8 @@ class SettingsActivity : Activity() {
         } catch (e: Throwable) { "?" }
         c.addView(Ui.sectionHint(this, pal,
             "الإصدار $ver — آخر فحص: ${UpdateChecker.lastCheckText(this)}"))
+        val perfLine = try { Store(this).perf } catch (_: Throwable) { "" }
+        c.addView(Ui.sectionHint(this, pal, if (perfLine.isNotEmpty()) perfLine else "⏱ لسه مفيش قياس: شغّل البوت على سؤال واحد وارجع هنا."))
         c.addView(Ui.sectionHint(this, pal, "التطبيق بيفحص نفسه تلقائيًا كل ٦ ساعات، ولو لقى نسخة أحدث بينزّلها ويعرض زر تحديث الآن."))
         val btn = Ui.outlineButton(this, pal, "البحث عن تحديث", R.drawable.ic_help) {}
         btn.setOnClickListener {
