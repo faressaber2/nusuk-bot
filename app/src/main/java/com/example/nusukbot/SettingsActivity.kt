@@ -325,6 +325,7 @@ class SettingsActivity : Activity() {
         c.addView(Ui.switchRow(this, pal, "English UI", "يطبّق على الشاشة الرئيسية وشاشة الأكواد بعد ما تفتح التطبيق تاني. العربي هو الافتراضي.", Loc.en) { Loc.set(this, it) })
         c.addView(Ui.switchRow(this, pal, "إشعار الحالة أثناء التشغيل", "بيبيّن العدد وآخر خطوة وسبب التوقف، وفيه زر إيقاف واستئناف.", store.notify) { store.notify = it; Notifier.update(this, true) })
         c.addView(Ui.switchRow(this, pal, "تخمين ذكي بدل التوقف", "لو خيارين متقاربين يختار الأرجح ويكمل. 3 غلط ورا بعض = يوقف.", store.guess) { store.guess = it })
+        c.addView(Ui.switchRow(this, pal, "السيرة أولًا في كل دور", "البوت بيحل السيرة بس. لو ظهر خطأ وهو بيفتح السيرة بيلعب دور من المدينة، وبعده يرجع يجرّب السيرة تاني. لو قفلته يفضل في المدينة لحد آخر الجلسة.", store.seerahFirst) { store.seerahFirst = it })
         c.addView(Ui.switchRow(this, pal, "البحث في النت", "لو السؤال مش في المكتبة يدوّر في ويكيبيديا قبل ما يقف.", store.web) { store.web = it })
         c.addView(Ui.switchRow(this, pal, "الدائرة العائمة داخل نسك", "زرار عايم يبدأ ويوقف من غير ما تخرج من نسك.", store.bubble) { store.bubble = it })
         c.addView(Ui.switchRow(this, pal, "الدائرة داخل نسك فقط", "اقفلها لو مش عايزها تظهر فوق تطبيقات تانية.", store.bubbleOnlyNusuk) { store.bubbleOnlyNusuk = it })
