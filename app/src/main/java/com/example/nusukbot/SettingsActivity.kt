@@ -80,8 +80,13 @@ class SettingsActivity : Activity() {
     private fun buildVersionCard(): View {
         val c = Ui.card(this, pal)
         c.addView(Ui.sectionTitle(this, pal, "التحديثات"))
+        val ver = try {
+            val p = packageManager.getPackageInfo(packageName, 0)
+            val code = if (android.os.Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong()
+            "${p.versionName} ($code)"
+        } catch (e: Throwable) { "?" }
         c.addView(Ui.sectionHint(this, pal,
-            "الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) — آخر فحص: ${UpdateChecker.lastCheckText(this)}"))
+            "الإصدار $ver — آخر فحص: ${UpdateChecker.lastCheckText(this)}"))
         c.addView(Ui.sectionHint(this, pal, "التطبيق بيفحص نفسه تلقائيًا كل ٦ ساعات، ولو لقى نسخة أحدث بينزّلها ويعرض زر تحديث الآن."))
         return c
     }
