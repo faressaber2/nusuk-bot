@@ -85,6 +85,7 @@ class MainActivity : Activity() {
         Loc.load(this)
         pal = Ui.pal(this)
         try { checkForUpdate() } catch (_: Exception) {}
+        try { handleUpdateIntent(intent) } catch (_: Exception) {}
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 33)
         }
@@ -962,16 +963,34 @@ class MainActivity : Activity() {
         return row
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        try { handleUpdateIntent(intent) } catch (_: Exception) {}
+    }
+
+    /** Tap on the "فيه تحديث — تحديث الآن" notification: install the already-downloaded APK. */
+    private fun handleUpdateIntent(i: Intent?) {
+        if (i?.action == UpdateChecker.ACTION_UPDATE) {
+            UpdateChecker.installDownloaded(this)
+        }
+    }
+
     private fun checkForUpdate() {
+        UpdateChecker.markChecked(this)
         Thread {
             val info = UpdateChecker.fetchLatest()
+            if (info != null && UpdateChecker.isNewer(this, info)) {
+                UpdateChecker.download(this, info)  // نزّل في الخلفية قبل ما نعرض الزر
+            }
             runOnUiThread {
                 if (info != null && Ui.alive(this) && UpdateChecker.isNewer(this, info)) {
                     android.app.AlertDialog.Builder(this)
                         .setTitle("فيه تحديث جديد")
-                        .setMessage("نسخة أحدث من التطبيق جاهزة. هتتنزل وتتثبت من جوه التطبيق نفسه.")
-                        .setPositiveButton("تحديث") { _, _ ->
-                            try { Reinstaller.fix(this) } catch (_: Throwable) {
+                        .setMessage("نسخة أحدث من التطبيق اتنزّلت وجاهزة للتثبيت.")
+                        .setPositiveButton("تحديث الآن") { _, _ ->
+                            try {
+                                if (!UpdateChecker.installDownloaded(this)) Reinstaller.fix(this)
+                            } catch (_: Throwable) {
                                 Toast.makeText(this, Loc.s("حصل خطأ مؤقت. جرّب تاني."), Toast.LENGTH_SHORT).show()
                             }
                         }
